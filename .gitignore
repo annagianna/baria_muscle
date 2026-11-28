@@ -20,4 +20,5 @@ results
 # R
 .Rhistory
 
-.DS_Store.Renviron
+.DS_Store
+.Renviron
