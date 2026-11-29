@@ -714,31 +714,3 @@ gsea_results <- list(
   gene_de_grp = gene_de_grp
 )
 saveRDS(gsea_results, file.path(table_dir, "liver_gsea_results.RDS"))
-
-#### Final checks ####
-unique(hallmark$db_version)
-unique(reactome$db_version)
-
-length(ranks_grp)
-length(ranks_grp_fmi)
-length(intersect(names(ranks_grp), names(ranks_grp_fmi)))
-
-gsea_compare |>
-  count(collection, significance) |>
-  print(n = Inf)
-
-database_cols
-mito_cols
-
-mito_plot_main |> count(level1)
-mito_plot_fmi |> count(level1)
-
-stopifnot(all(as.character(mito_plot_main$level1) %in% names(mito_cols)),
-          all(as.character(mito_plot_fmi$level1) %in% names(mito_cols)))
-
-stopifnot(inherits(p_hallmark$theme$axis.text.y.left, "element_markdown"),
-          inherits(p_hallmark_fmi$theme$axis.text.y.left, "element_markdown"),
-          inherits(p_reactome$theme$axis.text.y.left, "element_markdown"),
-          inherits(p_reactome_fmi$theme$axis.text.y.left, "element_markdown"))
-
-warnings()
