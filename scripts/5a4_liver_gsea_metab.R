@@ -315,7 +315,7 @@ fdr_mat <- fdr_mat[metabs_keep, genes_keep, drop = FALSE]
 rho_max <- max(abs(rho_mat), na.rm = TRUE)
 col_fun <- colorRamp2(c(-rho_max, 0, rho_max), c(renoir_15[14], "white", renoir_15[6]))
 
-# Metabolite super-pathway colours (same as in previous species x metab script)
+# Metabolite super-pathway colours
 pathway_colors <- c(
   "Amino Acid"                        = "#3C9189",
   "Carbohydrate"                      = "#765135",
@@ -329,22 +329,12 @@ pathway_colors <- c(
   "Unknown"                           = "#BBBBBB"
 )
 
-# Super-pathway annotation
-pathway_anno <- metab_annot$SUPER_PATHWAY[match(rownames(rho_mat), metab_annot$feature)]
-pathway_anno[is.na(pathway_anno)] <- "Unknown"
-
-side_anno <- rowAnnotation(
-  `Super pathway` = pathway_anno,
-  col = list(`Super pathway` = pathway_colors),
-  show_annotation_name = TRUE,
-  annotation_name_gp = gpar(fontsize = 8),
-  annotation_name_side = "bottom",
-  annotation_name_rot = 45
+# Mitochondrial process colours
+mito_colors <- c(
+  "OXPHOS"           = "#385C7E",
+  "Lipid metabolism" = "#CCA38D",
+  "Both"             = "#6A4F7E"
 )
-
-# Gene and metabolite labels
-gene_labels <- selected_gene_annot$gene_label[match(colnames(rho_mat), selected_gene_annot$ensgene)]
-metab_labels <- metab_annot$metabolite_name[match(rownames(rho_mat), metab_annot$feature)]
 
 # Significance legend
 lgd_sig <- Legend(
@@ -355,30 +345,70 @@ lgd_sig <- Legend(
   legend_gp = gpar(col = "black")
 )
 
-# Heatmap
-ht_mito <- Heatmap(
+# Heatmap function
+plot_mito_heatmap <- function(rho, fdr, title) {
+
+  fdr <- fdr[rownames(rho), colnames(rho), drop = FALSE]
+
+  # Metabolite annotations
+  pathway_anno <- metab_annot$SUPER_PATHWAY[match(rownames(rho), metab_annot$feature)]
+  pathway_anno[is.na(pathway_anno)] <- "Unknown"
+
+  side_anno <- rowAnnotation(
+    `Super pathway` = pathway_anno,
+    col = list(`Super pathway` = pathway_colors),
+    show_annotation_name = TRUE,
+    annotation_name_gp = gpar(fontsize = 8),
+    annotation_name_side = "bottom",
+    annotation_name_rot = 45
+  )
+
+  # Mitochondrial process annotation
+  mito_anno <- LE_mito_membership$mito_process[match(colnames(rho), LE_mito_membership$ensgene)]
+
+  top_anno <- HeatmapAnnotation(
+    `Mitochondrial process` = mito_anno,
+    col = list(`Mitochondrial process` = mito_colors),
+    annotation_name_gp = gpar(fontsize = 8),
+    annotation_name_side = "left"
+  )
+
+  # Readable labels
+  gene_labels <- selected_gene_annot$gene_label[match(colnames(rho), selected_gene_annot$ensgene)]
+  metab_labels <- metab_annot$metabolite_name[match(rownames(rho), metab_annot$feature)]
+
+  Heatmap(
+    rho,
+    name = "Spearman rho",
+    col = col_fun,
+    left_annotation = side_anno,
+    top_annotation = top_anno,
+    rect_gp = gpar(col = "white", lwd = 0.7),
+    cell_fun = function(j, i, x, y, width, height, fill) {
+      p <- fdr[i, j]
+      stars <- if (p < 0.001) "***" else if (p < 0.01) "**" else if (p < 0.05) "*" else ""
+      if (stars != "") grid.text(stars, x, y, gp = gpar(fontsize = 10, col = "black"))
+    },
+    column_labels = gene_labels,
+    row_labels = metab_labels,
+    column_names_gp = gpar(fontsize = 9, fontface = "italic"),
+    column_names_rot = 45,
+    row_names_gp = gpar(fontsize = 9),
+    row_names_side = "left",
+    row_names_max_width = unit(14, "cm"),
+    cluster_rows = nrow(rho) > 1,
+    cluster_columns = ncol(rho) > 1,
+    show_column_dend = FALSE,
+    show_row_dend = FALSE,
+    column_title = title
+  )
+}
+
+#### Full heatmap ####
+ht_mito <- plot_mito_heatmap(
   rho_mat,
-  name = "Spearman rho",
-  col = col_fun,
-  left_annotation = side_anno,
-  rect_gp = gpar(col = "white", lwd = 0.7),
-  cell_fun = function(j, i, x, y, width, height, fill) {
-    p <- fdr_mat[i, j]
-    stars <- if (p < 0.001) "***" else if (p < 0.01) "**" else if (p < 0.05) "*" else ""
-    if (stars != "") grid.text(stars, x, y, gp = gpar(fontsize = 10, col = "black"))
-  },
-  column_labels = gene_labels,
-  row_labels = metab_labels,
-  column_names_gp = gpar(fontsize = 9, fontface = "italic"),
-  column_names_rot = 45,
-  row_names_gp = gpar(fontsize = 9),
-  row_names_side = "left",
-  row_names_max_width = unit(14, "cm"),
-  cluster_rows = TRUE,
-  cluster_columns = TRUE,
-  show_column_dend = FALSE,
-  show_row_dend = FALSE,
-  column_title = "MitoPathways LE genes x plasma metabolites"
+  fdr_mat,
+  title = "MitoPathways LE genes x plasma metabolites"
 )
 
 pdf(file.path(plot_dir, "mito_LE_metabolite_heatmap.pdf"), width = 15, height = 12)
@@ -393,6 +423,120 @@ dev.off()
 draw(
   ht_mito,
   heatmap_legend_side = "right", annotation_legend_side = "right",
+  annotation_legend_list = list(lgd_sig)
+)
+
+#### Compact heatmap ####
+# Retain genes with at least two significant metabolite associations
+gene_sig_counts <- cor_LE_metab_mito_sig |>
+  count(ensgene, gene_label, mito_process, name = "n_sig", sort = TRUE)
+
+genes_compact <- gene_sig_counts |>
+  filter(n_sig >= 2) |>
+  pull(ensgene)
+
+# Retain metabolites significantly associated with the selected genes
+metabs_compact <- cor_LE_metab_mito_sig |>
+  filter(ensgene %in% genes_compact) |>
+  distinct(feature) |>
+  pull(feature)
+
+rho_compact <- rho_mat[metabs_compact, genes_compact, drop = FALSE]
+fdr_compact <- fdr_mat[metabs_compact, genes_compact, drop = FALSE]
+
+ht_mito_compact <- plot_mito_heatmap(
+  rho_compact,
+  fdr_compact,
+  title = "MitoPathways LE genes with multiple metabolite associations"
+)
+
+pdf(file.path(plot_dir, "mito_LE_metabolite_heatmap_compact.pdf"), width = 12, height = 10)
+draw(
+  ht_mito_compact,
+  heatmap_legend_side = "right", annotation_legend_side = "right",
   annotation_legend_list = list(lgd_sig),
   padding = unit(c(20, 10, 4, 4), "mm")
 )
+dev.off()
+
+draw(
+  ht_mito_compact,
+  heatmap_legend_side = "right", annotation_legend_side = "right",
+  annotation_legend_list = list(lgd_sig)
+)
+
+#### Scatter plots: significant gene-metabolite associations ####
+scatter_dir <- file.path(plot_dir, "scatter")
+dir.create(scatter_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Format adjusted p-values for plot annotations
+format_fdr <- function(p) if_else(p < 0.001, "q < 0.001", sprintf("q = %.3f", p))
+
+# One panel per gene
+for (gene_id in genes_keep) {
+
+  sig_gene <- cor_LE_metab_mito_sig |>
+    filter(ensgene == gene_id) |>
+    arrange(padj)
+
+  sig_metabs <- sig_gene$feature
+  gene_label <- unique(sig_gene$gene_label)
+
+  ncol_used <- min(4, length(sig_metabs))
+  nrow_used <- ceiling(length(sig_metabs) / ncol_used)
+
+  # Match gene expression and metabolite abundances
+  df <- liver_vst_bc |>
+    select(id, expression = all_of(gene_id)) |>
+    inner_join(
+      metab_liver_v0 |>
+        select(id, all_of(sig_metabs)) |>
+        pivot_longer(-id, names_to = "feature", values_to = "level"),
+      by = "id"
+    ) |>
+    left_join(
+      sig_gene |>
+        select(feature, metabolite_name, rho, padj),
+      by = "feature"
+    ) |>
+    mutate(feature = factor(feature, levels = sig_metabs))
+
+  # Facet labels
+  facet_labels <- setNames(
+    str_wrap(sig_gene$metabolite_name, 25),
+    sig_gene$feature
+  )
+
+  # Correlation annotations
+  ann <- df |>
+    distinct(feature, rho, padj) |>
+    mutate(label = sprintf("rho = %.2f\n%s", rho, format_fdr(padj)))
+
+  p <- ggplot(df, aes(expression, level)) +
+    geom_point(alpha = 0.5, size = 1, color = renoir_15[14]) +
+    geom_smooth(method = "lm", se = FALSE, color = renoir_15[6], linewidth = 0.6) +
+    geom_text(
+      data = ann, aes(label = label),
+      x = -Inf, y = Inf, hjust = -0.05, vjust = 1.3,
+      inherit.aes = FALSE, size = 2.5
+    ) +
+    facet_wrap(
+      ~ feature, scales = "free_y", ncol = ncol_used,
+      labeller = as_labeller(facet_labels)
+    ) +
+    labs(
+      title = gene_label,
+      subtitle = unique(sig_gene$mito_process),
+      x = "Batch-corrected VST expression",
+      y = "Metabolite level (z-scored log10)"
+    ) +
+    theme_minimal_custom() +
+    theme(
+      strip.text = element_text(size = 8),
+      plot.title = element_text(size = 10, face = "italic")
+    )
+  ggsave(
+    file.path(scatter_dir, paste0("correlation_scatter_", gene_label |> str_replace_all("[^A-Za-z0-9]+", "_"), "_", gene_id, ".pdf")),
+    p, width = 2.8 * ncol_used + 0.5, height = 2.8 * nrow_used + 0.6
+  )
+}
