@@ -36,8 +36,8 @@ gsea_results <- readRDS(file.path(table_dir, "liver_gsea_results.rds"))
 dds_grp <- readRDS("data/processed_data/liver_dds_grp.rds")
 
 # Plotting options
-make_all_gene_panels <- TRUE
-make_individual_LE_plots <- TRUE
+make_all_gene_panels <- FALSE
+make_individual_LE_plots <- FALSE
 make_LE_heatmaps <- FALSE
 
 #### Import general GSEA results ####
@@ -525,6 +525,8 @@ stopifnot(
 saveRDS(expr_selected, file.path(table_dir, "liver_selected_genes_vst.rds"))
 saveRDS(expr_selected_bc, file.path(table_dir, "liver_selected_genes_vst_batchcorrected.rds"))
 saveRDS(coldata_grp, file.path(table_dir, "liver_selected_genes_coldata.rds"))
+saveRDS(pathway_gene_membership, file.path(table_dir, "liver_selected_pathway_gene_membership.rds"))
+saveRDS(selected_gene_annot, file.path(table_dir, "liver_selected_gene_annotations.rds"))
 
 #### Prepare expression data for plotting ####
 # Unique gene-participant expression table
