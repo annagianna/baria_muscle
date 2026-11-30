@@ -100,12 +100,14 @@ plot_gsea_curve <- function(pathway, sets, ranks, title_suffix = "") {
 
   p <- fgsea::plotEnrichment(sets[[pathway]], ranks)
 
-  curve_layers <- which(map_lgl(
-    p$layers,
-    ~ inherits(.x$geom, "GeomLine") ||
-      inherits(.x$geom, "GeomPath") ||
-      inherits(.x$geom, "GeomPoint")
-  ))
+  curve_layers <- which(
+    map_lgl(
+      p$layers,
+      ~ inherits(.x$geom, "GeomLine") ||
+        inherits(.x$geom, "GeomPath") ||
+        inherits(.x$geom, "GeomPoint")
+    )
+  )
 
   stopifnot(length(curve_layers) > 0)
 
@@ -591,43 +593,43 @@ if (make_all_gene_panels) {
       width = 14, height = 12, onefile = TRUE
     )
 
-    tryCatch({
-      for (k in seq_along(pages)) {
+    for (k in seq_along(pages)) {
 
-        ids <- pages[[k]]
+      ids <- pages[[k]]
 
-        label_df <- info |>
-          filter(ensgene %in% ids) |>
-          mutate(
-            label = str_replace_all(gene_label, fixed("&"), "&amp;"),
-            label = str_replace_all(label, fixed("<"), "&lt;"),
-            label = str_replace_all(label, fixed(">"), "&gt;"),
-            label = if_else(in_le_main, paste0("<b>", label, "</b>"), label)
-          )
+      label_df <- info |>
+        filter(ensgene %in% ids) |>
+        mutate(
+          label = str_replace_all(gene_label, fixed("&"), "&amp;"),
+          label = str_replace_all(label, fixed("<"), "&lt;"),
+          label = str_replace_all(label, fixed(">"), "&gt;"),
+          label = if_else(in_le_main, paste0("<b>", label, "</b>"), label)
+        )
 
-        label_map <- setNames(label_df$label, label_df$ensgene)
+      label_map <- setNames(label_df$label, label_df$ensgene)
 
-        page_df <- df |>
-          filter(ensgene %in% ids) |>
-          mutate(ensgene = factor(ensgene, levels = ids))
+      page_df <- df |>
+        filter(ensgene %in% ids) |>
+        mutate(ensgene = factor(ensgene, levels = ids))
 
-        p_all_genes <- plot_gene_expression(page_df) +
-          facet_wrap(
-            ~ ensgene, scales = "free_y", ncol = 4,
-            labeller = as_labeller(label_map)
-          ) +
-          labs(
-            title = paste(unique(df$collection_label), unique(df$pathway_name), sep = ": "),
-            subtitle = paste0("Page ", k, "/", length(pages), " | Bold = leading edge")
-          ) +
-          theme(
-            strip.text = ggtext::element_markdown(size = 9),
-            axis.text.x = element_text(size = 8)
-          )
+      p_all_genes <- plot_gene_expression(page_df) +
+        facet_wrap(
+          ~ ensgene, scales = "free_y", ncol = 4,
+          labeller = as_labeller(label_map)
+        ) +
+        labs(
+          title = paste(unique(df$collection_label), unique(df$pathway_name), sep = ": "),
+          subtitle = paste0("Page ", k, "/", length(pages), " | Bold = leading edge")
+        ) +
+        theme(
+          strip.text = ggtext::element_markdown(size = 9),
+          axis.text.x = element_text(size = 8)
+        )
 
-        print(p_all_genes)
-      }
-    }, finally = grDevices::dev.off())
+      print(p_all_genes)
+    }
+
+    dev.off()
   }
 }
 
@@ -724,6 +726,7 @@ if (make_LE_heatmaps) {
       width = 12, height = min(25, max(7, nrow(mat_z) * 0.12 + 3))
     )
 
-    tryCatch(ComplexHeatmap::draw(ht_LE_expr), finally = grDevices::dev.off())
+    ComplexHeatmap::draw(ht_LE_expr)
+    dev.off()
   }
 }
