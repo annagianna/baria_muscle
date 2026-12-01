@@ -684,14 +684,17 @@ dir.create(boxplot_dir, recursive = TRUE, showWarnings = FALSE)
 # Shared boxplot function
 plot_metab_boxplot <- function(df, point_size = 0.8) {
 
-  ggplot(df, aes(ffmi_group, level, fill = ffmi_group, colour = ffmi_group)) +
+  ggplot(df, aes(ffmi_group, level)) +
     geom_boxplot(
+      aes(fill = ffmi_group),
+      colour = "black",
       width = 0.55, outlier.shape = NA,
-      alpha = 0.28, linewidth = 0.35
+      alpha = 0.3, linewidth = 0.4
     ) +
     geom_point(
+      aes(colour = ffmi_group),
       position = position_jitter(width = 0.14, height = 0, seed = 13),
-      size = point_size, alpha = 0.55, stroke = 0
+      size = point_size, alpha = 0.65
     ) +
     scale_fill_manual(values = group_cols) +
     scale_colour_manual(values = group_cols) +
