@@ -402,7 +402,7 @@ stopifnot(!anyDuplicated(pathway_gene_membership[c("pathway_id", "ensgene")]))
 selected_gene_ids <- unique(pathway_gene_membership$ensgene)
 le_gene_ids <- unique(pathway_gene_membership$ensgene[pathway_gene_membership$in_le_main])
 
-# Unique gene annotations for downstream integration
+# Unique gene annotations for downstream correlations
 selected_gene_annot <- pathway_gene_membership |>
   group_by(ensgene, symbol, gene_label) |>
   summarize(
@@ -552,7 +552,6 @@ stopifnot(
 
 #### Gene expression boxplot function ####
 # Descriptive visualization of batch-corrected VST expression
-# Formal statistical inference remains based on DESeq2
 group_n <- table(coldata_grp$ffmi_group)
 
 group_labels <- c(
@@ -561,16 +560,22 @@ group_labels <- c(
 )
 
 plot_gene_expression <- function(df, point_size = 0.8) {
-  ggplot(df, aes(ffmi_group, expr_vst_bc, fill = ffmi_group, colour = ffmi_group)) +
-    geom_boxplot(width = 0.55, outlier.shape = NA, alpha = 0.28, linewidth = 0.35) +
+  ggplot(df, aes(ffmi_group, expr_vst_bc)) +
+    geom_boxplot(
+      aes(fill = ffmi_group),
+      colour = "black",
+      width = 0.55, outlier.shape = NA,
+      alpha = 0.3, linewidth = 0.4
+    ) +
     geom_point(
+      aes(colour = ffmi_group),
       position = position_jitter(width = 0.14, height = 0, seed = 13),
-      size = point_size, alpha = 0.55, stroke = 0
+      size = point_size, alpha = 0.65
     ) +
     scale_fill_manual(values = group_cols) +
     scale_colour_manual(values = group_cols) +
     scale_x_discrete(labels = group_labels) +
-    labs(x = NULL, y = "Batch-corrected VST expression") +
+    labs(x = NULL, y = "VST-normalized expression") +
     theme_minimal_custom() +
     theme(legend.position = "none")
 }
@@ -638,6 +643,10 @@ if (make_all_gene_panels) {
 #### Individual main-model LE gene boxplots ####
 # One plot per unique LE gene
 if (make_individual_LE_plots) {
+
+  individual_dir <- file.path(plot_dir, "boxplots", "individual")
+  dir.create(individual_dir, recursive = TRUE, showWarnings = FALSE)
+
   for (gid in le_gene_ids) {
 
     info <- pathway_gene_membership |>
@@ -654,8 +663,11 @@ if (make_individual_LE_plots) {
           width = 40
         )
       ) +
-      theme(plot.title = element_text(face = "bold"))
-    ggsave(file.path(plot_dir, paste0("expr_LE_", file_stub(unique(info$gene_label)), "_", gid, ".pdf")), p_le_gene, width = 4.5, height = 4.8)
+      theme(plot.title = element_text(face = "bold.italic"))
+    ggsave(
+      file.path(individual_dir, paste0("expr_LE_", file_stub(unique(info$gene_label)), "_", gid, ".pdf")),
+      p_le_gene, width = 4.5, height = 4.8
+    )
   }
 }
 
