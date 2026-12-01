@@ -554,6 +554,54 @@ for (gene_id in genes_keep) {
   )
 }
 
+#### Individual scatterplots: significant gene-metabolite associations ####
+scatter_individual_dir <- file.path(scatter_dir, "individual")
+dir.create(scatter_individual_dir, recursive = TRUE, showWarnings = FALSE)
+
+for (i in seq_len(nrow(cor_LE_metab_mito_sig))) {
+
+  stats <- cor_LE_metab_mito_sig[i, ]
+
+  gene_id <- stats$ensgene
+  metab_id <- stats$feature
+
+  df <- liver_vst_bc |>
+    select(id, expression = all_of(gene_id)) |>
+    inner_join(
+      metab_liver_v0 |>
+        select(id, level = all_of(metab_id)),
+      by = "id"
+    )
+
+  p <- ggplot(df, aes(expression, level)) +
+    geom_point(alpha = 0.5, size = 1.5, colour = renoir_15[14]) +
+    geom_smooth(method = "lm", se = FALSE, colour = renoir_15[6], linewidth = 0.7) +
+    annotate(
+      "text", x = -Inf, y = Inf,
+      label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
+      hjust = -0.05, vjust = 1.3, size = 3.5
+    ) +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
+    labs(
+      title = str_wrap(stats$metabolite_name, 35),
+      subtitle = stats$mito_process,
+      x = paste0(stats$gene_label, " (batch-corrected VST)"),
+      y = "Metabolite level (z-scored log10)"
+    ) +
+    theme_minimal_custom()
+  ggsave(
+    file.path(
+      scatter_individual_dir,
+      paste0(
+        "scatter_", file_stub(stats$gene_label), "_",
+        file_stub(stats$metabolite_name), "_",
+        gene_id, "_", file_stub(metab_id), ".pdf"
+      )
+    ),
+    p, width = 5, height = 4.8
+  )
+}
+
 #### LE-associated metabolites by FFMI loss group ####
 # Baseline metabolite levels in participants with liver RNA-seq
 # Groups defined by percentage FFMI loss at 1 year
