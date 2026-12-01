@@ -19,6 +19,8 @@ slice <- dplyr::slice
 
 # Theme
 renoir_15 <- met.brewer("Renoir", n = 15)
+renoir_cols_20 <- met.brewer("Renoir", n = 20)
+group_cols <- c("high" = renoir_cols_20[18], "modest/low" = renoir_cols_20[5]) # same as in alpha/beta diversity scripts
 
 # Output directories
 gsea_dir <- "results/tables/RNAseq/liver/gsea"
@@ -350,17 +352,15 @@ plot_mito_heatmap <- function(rho, fdr, title) {
 
   fdr <- fdr[rownames(rho), colnames(rho), drop = FALSE]
 
-  # Metabolite annotations
+  # Metabolite super-pathway annotation
   pathway_anno <- metab_annot$SUPER_PATHWAY[match(rownames(rho), metab_annot$feature)]
   pathway_anno[is.na(pathway_anno)] <- "Unknown"
 
   side_anno <- rowAnnotation(
     `Super pathway` = pathway_anno,
     col = list(`Super pathway` = pathway_colors),
-    show_annotation_name = TRUE,
-    annotation_name_gp = gpar(fontsize = 8),
-    annotation_name_side = "bottom",
-    annotation_name_rot = 45
+    show_annotation_name = FALSE,
+    simple_anno_size = unit(3, "mm")
   )
 
   # Mitochondrial process annotation
@@ -369,11 +369,11 @@ plot_mito_heatmap <- function(rho, fdr, title) {
   top_anno <- HeatmapAnnotation(
     `Mitochondrial process` = mito_anno,
     col = list(`Mitochondrial process` = mito_colors),
-    annotation_name_gp = gpar(fontsize = 8),
-    annotation_name_side = "left"
+    show_annotation_name = FALSE,
+    simple_anno_size = unit(3, "mm")
   )
 
-  # Readable labels
+  # Gene and metabolite labels
   gene_labels <- selected_gene_annot$gene_label[match(colnames(rho), selected_gene_annot$ensgene)]
   metab_labels <- metab_annot$metabolite_name[match(rownames(rho), metab_annot$feature)]
 
@@ -398,6 +398,10 @@ plot_mito_heatmap <- function(rho, fdr, title) {
     row_names_max_width = unit(14, "cm"),
     cluster_rows = nrow(rho) > 1,
     cluster_columns = ncol(rho) > 1,
+    clustering_distance_rows = "euclidean",
+    clustering_distance_columns = "euclidean",
+    clustering_method_rows = "complete",
+    clustering_method_columns = "complete",
     show_column_dend = FALSE,
     show_row_dend = FALSE,
     column_title = title
@@ -405,6 +409,7 @@ plot_mito_heatmap <- function(rho, fdr, title) {
 }
 
 #### Full heatmap ####
+# Genes and metabolites with at least one significant association
 ht_mito <- plot_mito_heatmap(
   rho_mat,
   fdr_mat,
@@ -414,15 +419,17 @@ ht_mito <- plot_mito_heatmap(
 pdf(file.path(plot_dir, "mito_LE_metabolite_heatmap.pdf"), width = 15, height = 12)
 draw(
   ht_mito,
-  heatmap_legend_side = "right", annotation_legend_side = "right",
+  heatmap_legend_side = "right",
+  annotation_legend_side = "right",
   annotation_legend_list = list(lgd_sig),
-  padding = unit(c(20, 10, 4, 4), "mm")
+  padding = unit(c(10, 10, 4, 4), "mm")
 )
 dev.off()
 
 draw(
   ht_mito,
-  heatmap_legend_side = "right", annotation_legend_side = "right",
+  heatmap_legend_side = "right",
+  annotation_legend_side = "right",
   annotation_legend_list = list(lgd_sig)
 )
 
@@ -435,7 +442,6 @@ genes_compact <- gene_sig_counts |>
   filter(n_sig >= 2) |>
   pull(ensgene)
 
-# Retain metabolites significantly associated with the selected genes
 metabs_compact <- cor_LE_metab_mito_sig |>
   filter(ensgene %in% genes_compact) |>
   distinct(feature) |>
@@ -453,24 +459,34 @@ ht_mito_compact <- plot_mito_heatmap(
 pdf(file.path(plot_dir, "mito_LE_metabolite_heatmap_compact.pdf"), width = 12, height = 10)
 draw(
   ht_mito_compact,
-  heatmap_legend_side = "right", annotation_legend_side = "right",
+  heatmap_legend_side = "right",
+  annotation_legend_side = "right",
   annotation_legend_list = list(lgd_sig),
-  padding = unit(c(20, 10, 4, 4), "mm")
+  padding = unit(c(10, 10, 4, 4), "mm")
 )
 dev.off()
 
 draw(
   ht_mito_compact,
-  heatmap_legend_side = "right", annotation_legend_side = "right",
+  heatmap_legend_side = "right",
+  annotation_legend_side = "right",
   annotation_legend_list = list(lgd_sig)
 )
+
+#### Plotting helpers ####
+format_fdr <- function(p) {
+  if_else(p < 0.001, "q < 0.001", sprintf("q = %.3f", p))
+}
+
+file_stub <- function(x) {
+  x |>
+    str_replace_all("[^A-Za-z0-9]+", "_") |>
+    str_remove_all("^_|_$")
+}
 
 #### Scatter plots: significant gene-metabolite associations ####
 scatter_dir <- file.path(plot_dir, "scatter")
 dir.create(scatter_dir, recursive = TRUE, showWarnings = FALSE)
-
-# Format adjusted p-values for plot annotations
-format_fdr <- function(p) if_else(p < 0.001, "q < 0.001", sprintf("q = %.3f", p))
 
 # One panel per gene
 for (gene_id in genes_keep) {
@@ -485,7 +501,6 @@ for (gene_id in genes_keep) {
   ncol_used <- min(4, length(sig_metabs))
   nrow_used <- ceiling(length(sig_metabs) / ncol_used)
 
-  # Match gene expression and metabolite abundances
   df <- liver_vst_bc |>
     select(id, expression = all_of(gene_id)) |>
     inner_join(
@@ -501,20 +516,18 @@ for (gene_id in genes_keep) {
     ) |>
     mutate(feature = factor(feature, levels = sig_metabs))
 
-  # Facet labels
   facet_labels <- setNames(
     str_wrap(sig_gene$metabolite_name, 25),
     sig_gene$feature
   )
 
-  # Correlation annotations
   ann <- df |>
     distinct(feature, rho, padj) |>
     mutate(label = sprintf("rho = %.2f\n%s", rho, format_fdr(padj)))
 
   p <- ggplot(df, aes(expression, level)) +
-    geom_point(alpha = 0.5, size = 1, color = renoir_15[14]) +
-    geom_smooth(method = "lm", se = FALSE, color = renoir_15[6], linewidth = 0.6) +
+    geom_point(alpha = 0.5, size = 1, colour = renoir_15[14]) +
+    geom_smooth(method = "lm", se = FALSE, colour = renoir_15[6], linewidth = 0.6) +
     geom_text(
       data = ann, aes(label = label),
       x = -Inf, y = Inf, hjust = -0.05, vjust = 1.3,
@@ -536,7 +549,254 @@ for (gene_id in genes_keep) {
       plot.title = element_text(size = 10, face = "italic")
     )
   ggsave(
-    file.path(scatter_dir, paste0("correlation_scatter_", gene_label |> str_replace_all("[^A-Za-z0-9]+", "_"), "_", gene_id, ".pdf")),
+    file.path(scatter_dir, paste0("correlation_scatter_", file_stub(gene_label), "_", gene_id, ".pdf")),
     p, width = 2.8 * ncol_used + 0.5, height = 2.8 * nrow_used + 0.6
+  )
+}
+
+#### LE-associated metabolites by FFMI loss group ####
+# Baseline metabolite levels in participants with liver RNA-seq
+# Groups defined by percentage FFMI loss at 1 year
+group_data <- coldata_grp |>
+  transmute(
+    id = as.character(id),
+    ffmi_group = as.character(ffmi_group)
+  ) |>
+  mutate(
+    ffmi_group = str_replace_all(ffmi_group, fixed("modest_low"), "modest/low"),
+    ffmi_group = factor(ffmi_group, levels = c("modest/low", "high"))
+  ) |>
+  filter(id %in% metab_liver_v0$id, !is.na(ffmi_group))
+
+group_n <- table(group_data$ffmi_group)
+
+group_labels <- c(
+  "modest/low" = paste0("Modest/low\n(n = ", group_n[["modest/low"]], ")"),
+  "high" = paste0("High\n(n = ", group_n[["high"]], ")")
+)
+
+# Long-format metabolite data
+metab_group_long <- metab_liver_v0 |>
+  select(id, all_of(metabolites_LE_hits)) |>
+  inner_join(group_data, by = "id") |>
+  pivot_longer(
+    -c(id, ffmi_group),
+    names_to = "feature",
+    values_to = "level"
+  ) |>
+  left_join(
+    metab_LE_annot |>
+      select(feature, metabolite_name, SUPER_PATHWAY, SUB_PATHWAY),
+    by = "feature"
+  )
+
+#### Metabolite group comparisons ####
+# Exploratory Wilcoxon rank-sum tests
+# BH correction across all MitoPathways LE-associated metabolites
+metab_group_results <- metab_group_long |>
+  group_by(feature, metabolite_name, SUPER_PATHWAY, SUB_PATHWAY) |>
+  summarize(
+    n_modest_low = sum(ffmi_group == "modest/low"),
+    n_high = sum(ffmi_group == "high"),
+    median_modest_low = median(level[ffmi_group == "modest/low"]),
+    median_high = median(level[ffmi_group == "high"]),
+    delta_median = median_high - median_modest_low,
+    pvalue = wilcox.test(level ~ ffmi_group, exact = FALSE)$p.value,
+    .groups = "drop"
+  ) |>
+  mutate(
+    padj = p.adjust(pvalue, method = "BH"),
+    sig = padj < 0.05,
+    direction = case_when(
+      delta_median > 0 ~ "Higher in high loss",
+      delta_median < 0 ~ "Higher in modest/low loss",
+      TRUE ~ "No median difference"
+    )
+  ) |>
+  arrange(padj, pvalue)
+saveRDS(metab_group_results, file.path(table_dir, "liver_LE_metabolites_FFMI_group.RDS"))
+
+# Add gene-metabolite association summary
+metab_group_results_annot <- metab_group_results |>
+  left_join(
+    metab_LE_summary |>
+      select(
+        feature, associated_genes, n_genes,
+        n_OXPHOS, n_lipid, max_abs_rho, min_padj
+      ) |>
+      rename(min_padj_gene_cor = min_padj),
+    by = "feature"
+  )
+saveRDS(metab_group_results_annot, file.path(table_dir, "liver_LE_metabolites_FFMI_group_annot.RDS"))
+
+#### Metabolite boxplots ####
+boxplot_dir <- file.path(plot_dir, "boxplots")
+dir.create(boxplot_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Shared boxplot function
+plot_metab_boxplot <- function(df, point_size = 0.8) {
+
+  ggplot(df, aes(ffmi_group, level, fill = ffmi_group, colour = ffmi_group)) +
+    geom_boxplot(
+      width = 0.55, outlier.shape = NA,
+      alpha = 0.28, linewidth = 0.35
+    ) +
+    geom_point(
+      position = position_jitter(width = 0.14, height = 0, seed = 13),
+      size = point_size, alpha = 0.55, stroke = 0
+    ) +
+    scale_fill_manual(values = group_cols) +
+    scale_colour_manual(values = group_cols) +
+    scale_x_discrete(labels = group_labels) +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.18))) +
+    labs(
+      x = NULL,
+      y = "Metabolite level (z-scored log10)"
+    ) +
+    theme_minimal_custom() +
+    theme(legend.position = "none")
+}
+
+# Order metabolites by biochemical pathway and adjusted p-value
+metab_order <- metab_group_results |>
+  arrange(SUPER_PATHWAY, SUB_PATHWAY, padj) |>
+  pull(feature)
+
+metab_group_long <- metab_group_long |>
+  mutate(feature = factor(feature, levels = metab_order))
+
+metab_facet_labels <- setNames(
+  str_wrap(metab_LE_annot$metabolite_name, 25),
+  metab_LE_annot$feature
+)
+
+# Group comparison annotations
+metab_group_ann <- metab_group_results |>
+  mutate(
+    feature = factor(feature, levels = metab_order),
+    label = format_fdr(padj)
+  )
+
+#### Boxplot panel: all LE-associated metabolites ####
+p_metab_all <- plot_metab_boxplot(metab_group_long) +
+  geom_text(
+    data = metab_group_ann,
+    aes(x = 1.5, y = Inf, label = label),
+    inherit.aes = FALSE, vjust = 1.3, size = 3
+  ) +
+  facet_wrap(
+    ~ feature, scales = "free_y", ncol = 5,
+    labeller = as_labeller(metab_facet_labels)
+  ) +
+  labs(title = "Baseline LE-associated metabolites by 1-year FFMI loss") +
+  theme(
+    strip.text = element_text(size = 9),
+    axis.text.x = element_text(size = 8)
+  )
+ggsave(
+  file.path(boxplot_dir, "LE_metabolites_FFMI_group_all.pdf"),
+  p_metab_all, width = 14, height = 3 * ceiling(length(metab_order) / 5)
+)
+
+p_metab_all
+
+#### Boxplot panels per metabolite super-pathway ####
+for (pathway in unique(metab_group_long$SUPER_PATHWAY)) {
+
+  df <- metab_group_long |>
+    filter(SUPER_PATHWAY == pathway)
+
+  ann <- metab_group_ann |>
+    filter(feature %in% df$feature)
+
+  n_features <- n_distinct(df$feature)
+  ncol_used <- min(4, n_features)
+  nrow_used <- ceiling(n_features / ncol_used)
+
+  p <- plot_metab_boxplot(df) +
+    geom_text(
+      data = ann,
+      aes(x = 1.5, y = Inf, label = label),
+      inherit.aes = FALSE, vjust = 1.3, size = 3
+    ) +
+    facet_wrap(
+      ~ feature, scales = "free_y", ncol = ncol_used,
+      labeller = as_labeller(metab_facet_labels)
+    ) +
+    labs(title = pathway) +
+    theme(
+      strip.text = element_text(size = 9),
+      axis.text.x = element_text(size = 8)
+    )
+  ggsave(
+    file.path(boxplot_dir, paste0("LE_metabolites_FFMI_group_", file_stub(pathway), ".pdf")),
+    p, width = 3 * ncol_used, height = 3.2 * nrow_used
+  )
+}
+
+#### Boxplot panel: significant group differences ####
+metabs_group_sig <- metab_group_results |>
+  filter(sig) |>
+  pull(feature)
+
+if (length(metabs_group_sig) > 0) {
+
+  df <- metab_group_long |>
+    filter(feature %in% metabs_group_sig)
+
+  ann <- metab_group_ann |>
+    filter(feature %in% metabs_group_sig)
+
+  ncol_used <- min(4, length(metabs_group_sig))
+  nrow_used <- ceiling(length(metabs_group_sig) / ncol_used)
+
+  p_metab_group_sig <- plot_metab_boxplot(df) +
+    geom_text(
+      data = ann,
+      aes(x = 1.5, y = Inf, label = label),
+      inherit.aes = FALSE, vjust = 1.3, size = 3
+    ) +
+    facet_wrap(
+      ~ feature, scales = "free_y", ncol = ncol_used,
+      labeller = as_labeller(metab_facet_labels)
+    ) +
+    labs(title = "LE-associated metabolites differing by 1-year FFMI loss group") +
+    theme(
+      strip.text = element_text(size = 9),
+      axis.text.x = element_text(size = 8)
+    )
+  ggsave(
+    file.path(boxplot_dir, "LE_metabolites_FFMI_group_significant.pdf"),
+    p_metab_group_sig, width = 3.2 * ncol_used, height = 3.2 * nrow_used
+  )
+
+  print(p_metab_group_sig)
+}
+
+#### Individual metabolite boxplots ####
+individual_dir <- file.path(boxplot_dir, "individual")
+dir.create(individual_dir, recursive = TRUE, showWarnings = FALSE)
+
+for (metab_id in metab_order) {
+
+  df <- metab_group_long |>
+    filter(feature == metab_id)
+
+  stats <- metab_group_results |>
+    filter(feature == metab_id)
+
+  p <- plot_metab_boxplot(df, point_size = 1.1) +
+    annotate(
+      "text", x = 1.5, y = Inf,
+      label = format_fdr(stats$padj),
+      vjust = 1.3, size = 3.5
+    ) +
+    labs(
+      title = str_wrap(stats$metabolite_name, 35),
+      subtitle = stats$SUPER_PATHWAY
+    )
+  ggsave(
+    file.path(individual_dir, paste0("boxplot_", file_stub(stats$metabolite_name), "_", file_stub(metab_id), ".pdf")),
+    p, width = 4.5, height = 4.8
   )
 }
