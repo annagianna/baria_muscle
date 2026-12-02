@@ -372,6 +372,7 @@ plot_mito_gsea <- function(plot_df, title, nes_limits = NULL, wrap_width = 40) {
       labels = function(x) str_wrap(pathway_label(x), width = wrap_width),
       expand = expansion(add = 0.7)
     ) +
+    scale_x_continuous(expand = expansion(mult = 0.015)) +
     coord_cartesian(xlim = nes_limits) +
     labs(
       title = title,
@@ -528,10 +529,10 @@ mito_plot_fmi <- prepare_mito_plot(gsea_mito_fmi, mito_hierarchy_annot, mito_lev
 
 ## Combined MitoPathways plots ##
 p_mito <- plot_mito_gsea(mito_plot_main, "MitoPathways GSEA", mito_nes_limits)
-ggsave(file.path(plot_dir, "gsea_mito.pdf"), p_mito, width = 11, height = mito_plot_height(mito_plot_main))
+ggsave(file.path(plot_dir, "gsea_mito.pdf"), p_mito, width = 9, height = mito_plot_height(mito_plot_main))
 
 p_mito_fmi <- plot_mito_gsea(mito_plot_fmi, "MitoPathways GSEA (Adj. FMI)", mito_nes_limits)
-ggsave(file.path(plot_dir, "gsea_mito_fmi.pdf"), p_mito_fmi, width = 11, height = mito_plot_height(mito_plot_fmi))
+ggsave(file.path(plot_dir, "gsea_mito_fmi.pdf"), p_mito_fmi, width = 9, height = mito_plot_height(mito_plot_fmi))
 
 ## MitoPathways NES correlation ##
 p_mito_cor <- plot_nes_cor(mito_compare, "MitoPathways: NES concordance")
