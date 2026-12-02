@@ -4,6 +4,8 @@
 
 # scripts
 scripts/archive
+scripts/*/archive
+scripts/*/*/archive
 
 # data
 data/
