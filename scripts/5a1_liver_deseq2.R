@@ -160,7 +160,15 @@ resultsNames(dds_grp)
 saveRDS(dds_grp, "data/processed_data/liver_dds_grp.rds") # Export fitted DESeq2 object for downstream GSVA analysis
 
 res_grp <- results(dds_grp, name = "ffmi_group_high_vs_modest_low", alpha = 0.05)
-res_grp_shr <- lfcShrink(dds_grp, coef = "ffmi_group_high_vs_modest_low", type = "apeglm", res = res_grp) # apeglm shrunken results; padj unchanged
+
+# Use Cook's distance-replaced counts for LFC shrinkage
+dds_grp_shr <- dds_grp
+
+if ("replaceCounts" %in% assayNames(dds_grp_shr)) {
+  counts(dds_grp_shr) <- counts(dds_grp, replaced = TRUE)
+}
+
+res_grp_shr <- lfcShrink(dds_grp_shr, coef = "ffmi_group_high_vs_modest_low",type = "apeglm", res = res_grp)
 
 # Export original Wald statistics for GSEA
 tibble(
