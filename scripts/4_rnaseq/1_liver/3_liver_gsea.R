@@ -382,7 +382,7 @@ plot_mito_gsea <- function(plot_df, title, nes_limits = NULL, wrap_width = 40) {
     theme(
       axis.text.y.left = element_text(size = 9, lineheight = 1),
       strip.background = element_blank(),
-      strip.text.y.right = element_text(face = "bold", size = 9, angle = 0, hjust = 0),
+      strip.text.y.right = element_text(face = "bold", size = 11, angle = 0, hjust = 0),
       panel.spacing.y = grid::unit(0.7, "lines"),
       legend.position = "none",
       plot.margin = margin(12, 12, 12, 12)
@@ -529,10 +529,10 @@ mito_plot_fmi <- prepare_mito_plot(gsea_mito_fmi, mito_hierarchy_annot, mito_lev
 
 ## Combined MitoPathways plots ##
 p_mito <- plot_mito_gsea(mito_plot_main, "MitoPathways GSEA", mito_nes_limits)
-ggsave(file.path(plot_dir, "gsea_mito.pdf"), p_mito, width = 9, height = mito_plot_height(mito_plot_main))
+ggsave(file.path(plot_dir, "gsea_mito.pdf"), p_mito, width = 8, height = mito_plot_height(mito_plot_main))
 
 p_mito_fmi <- plot_mito_gsea(mito_plot_fmi, "MitoPathways GSEA (Adj. FMI)", mito_nes_limits)
-ggsave(file.path(plot_dir, "gsea_mito_fmi.pdf"), p_mito_fmi, width = 9, height = mito_plot_height(mito_plot_fmi))
+ggsave(file.path(plot_dir, "gsea_mito_fmi.pdf"), p_mito_fmi, width = 8, height = mito_plot_height(mito_plot_fmi))
 
 ## MitoPathways NES correlation ##
 p_mito_cor <- plot_nes_cor(mito_compare, "MitoPathways: NES concordance")
@@ -683,3 +683,5 @@ gsea_results <- list(
   gene_de_grp = gene_de_grp
 )
 saveRDS(gsea_results, file.path(table_dir, "liver_gsea_results.RDS"))
+
+p_mito
