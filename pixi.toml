@@ -6,26 +6,28 @@ platforms = ["osx-arm64", "linux-64"]
 version = "0.1.0"
 
 [tasks]
-datacleaning-clinical = "Rscript scripts/0a_datacleaning_clinical.R"
-datacleaning-omics = "Rscript scripts/0b_datacleaning_omics.R"
-datacleaning-rnaseq = { cmd = "Rscript scripts/0c_datacleaning_rnaseq.R", depends-on = ["install-bioc"] }
-download-mitocarta = "Rscript scripts/assets/download_mitocarta.R"
 install-bioc = "Rscript scripts/assets/install_bioc_packages.R"
-table1 = "Rscript scripts/1a_tableone_ffmi_1y.R"
-alphadiv = "Rscript scripts/2a_mb_alphadiversity_ffmi_1y.R"
-betadiv = "Rscript scripts/2b_mb_betadiversity_ffmi_1y.R"
-composition = "Rscript scripts/2c_mb_composition_ffmi_1y.R"
-ml-prep = "Rscript scripts/3a_ml_prep.R"
-ml-run = "bash scripts/3b_ml_run.sh"
-ml-process = "Rscript scripts/3c_ml_process.R"
-datacleaning-liver-subset = "Rscript scripts/0d_datacleaning_liver_subset.R"
-table-liverhistology = "Rscript scripts/1b_liverhistology_table.R"
-liver-de = { cmd = "Rscript scripts/5a1_liver_deseq2.R", depends-on = ["install-bioc"] }
-liver-mito-de = { cmd = "Rscript scripts/5a2_liver_mito_deseq2.R", depends-on = ["download-mitocarta"] }
-liver-gsea = { cmd = "Rscript scripts/5a3_liver_gsea.R", depends-on = ["install-bioc", "download-mitocarta"] }
-vadipose-de = { cmd = "Rscript scripts/5b_vadipose_deseq2.R", depends-on = ["install-bioc"] }
-scadipose-de = { cmd = "Rscript scripts/5c_scadipose_deseq2.R", depends-on = ["install-bioc"] }
-jejunum-de = { cmd = "Rscript scripts/5d_jejunum_deseq2.R", depends-on = ["install-bioc"] }
+download-mitocarta = "Rscript scripts/assets/download_mitocarta.R"
+datacleaning-clinical = "Rscript scripts/0_datacleaning/1_clinical.R"
+datacleaning-omics = "Rscript scripts/0_datacleaning/2_omics.R"
+datacleaning-rnaseq = { cmd = "Rscript scripts/0_datacleaning/3_rnaseq.R", depends-on = ["install-bioc"] }
+datacleaning-liver-subset = "Rscript scripts/0_datacleaning/4_liver_subset.R"
+table1 = "Rscript scripts/1_tables/1_tableone_ffmi_1y.R"
+table-liverhistology = "Rscript scripts/1_tables/2_liverhistology_table.R"
+alphadiv = "Rscript scripts/2_microbiome/1_alphadiversity_ffmi_1y.R"
+betadiv = "Rscript scripts/2_microbiome/2_betadiversity_ffmi_1y.R"
+composition = "Rscript scripts/2_microbiome/3_composition_ffmi_1y.R"
+ml-prep = "Rscript scripts/3_ml/1_ml_prep.R"
+ml-run = "bash scripts/3_ml/2_ml_run.sh"
+ml-process = "Rscript scripts/3_ml/3_ml_process.R"
+liver-de = { cmd = "Rscript scripts/4_rnaseq/1_liver/1_liver_deseq2.R", depends-on = ["install-bioc"] }
+liver-mito-de = { cmd = "Rscript scripts/4_rnaseq/1_liver/2_liver_mito_deseq2.R", depends-on = ["download-mitocarta"] }
+liver-gsea = { cmd = "Rscript scripts/4_rnaseq/1_liver/3_liver_gsea.R", depends-on = ["install-bioc", "download-mitocarta"] }
+liver-gsea-mito = { cmd = "Rscript scripts/4_rnaseq/1_liver/4_liver_gsea_mito.R", depends-on = ["liver-de", "liver-gsea"] }
+liver-gsea-metab-mb = { cmd = "Rscript scripts/4_rnaseq/1_liver/5_liver_gsea_metab_mb.R", depends-on = ["liver-gsea-mito"] }
+vadipose-de = { cmd = "Rscript scripts/4_rnaseq/2_vadipose/1_vadipose_deseq2.R", depends-on = ["install-bioc"] }
+scadipose-de = { cmd = "Rscript scripts/4_rnaseq/3_scadipose/1_scadipose_deseq2.R", depends-on = ["install-bioc"] }
+jejunum-de = { cmd = "Rscript scripts/4_rnaseq/4_jejunum/1_jejunum_deseq2.R", depends-on = ["install-bioc"] }
 
 [tasks.datacleaning]
 depends-on = ["datacleaning-clinical", "datacleaning-omics", "datacleaning-rnaseq", "datacleaning-liver-subset"]
@@ -40,8 +42,8 @@ depends-on = ["ml-prep", "ml-run", "ml-process"]
 description = "ML pipeline: prep XGBeast input data, submit model-fitting job, process results (includes ROC AUC violin plots)."
 
 [tasks.rnaseq]
-depends-on = ["liver-de", "liver-mito-de", "liver-gsea", "vadipose-de", "scadipose-de", "jejunum-de"]
-description = "RNA-seq DE high vs modest/low %FFMI loss at 1y (liver, visceral and subcutaneous adipose, jejunum) and liver GSEA."
+depends-on = ["liver-de", "liver-mito-de", "liver-gsea", "liver-gsea-mito", "liver-gsea-metab-mb", "vadipose-de", "scadipose-de", "jejunum-de"]
+description = "RNA-seq DE high vs modest/low %FFMI loss at 1y (liver, visceral and subcutaneous adipose, jejunum); liver GSEA, mito focus, and metabolite/species follow-up."
 
 [tasks.all]
 depends-on = ["datacleaning", "table1", "table-liverhistology", "mb", "ml-prep", "ml-process", "rnaseq"]
