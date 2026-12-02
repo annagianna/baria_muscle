@@ -9,6 +9,7 @@ library(DESeq2)
 library(limma)
 library(ComplexHeatmap)
 library(circlize)
+library(patchwork)
 library(ggtext)
 library(phyloseq)
 source("scripts/assets/functions.R")
@@ -32,12 +33,12 @@ group_cols <- c("modest_low" = renoir_15[6], "high" = renoir_15[11])
 database_cols <- c("Hallmark" = renoir_15[2], "Reactome" = renoir_15[4], "MitoPathways" = renoir_15[7])
 
 # Data
-gsea_results <- readRDS(file.path(table_dir, "liver_gsea_results.rds"))
-dds_grp <- readRDS("data/processed_data/liver_dds_grp.rds")
+gsea_results <- readRDS(file.path(table_dir, "liver_gsea_results.RDS"))
+dds_grp <- readRDS("data/processed_data/liver_dds_grp.RDS")
 
 # Plotting options
-make_all_gene_panels <- FALSE
-make_individual_LE_plots <- FALSE
+make_all_gene_panels <- FALSE # all genes represented in the selected pathwayss
+make_individual_LE_plots <- TRUE # main-model (FMI-unadj.) leading edge genes
 make_LE_heatmaps <- FALSE
 
 #### Import general GSEA results ####
@@ -158,7 +159,7 @@ mito_candidates <- mito_hierarchy |>
   ) |>
   distinct()
 
-# Number of represented genes per pathway
+# Number of pathway genes present in the ranked transcriptome
 mito_pathway_sizes <- tibble(
   pathway = names(mito_sets),
   n_genes_main = map_int(mito_sets, ~ length(intersect(.x, names(ranks_grp)))),
@@ -208,8 +209,8 @@ stopifnot(
   !anyDuplicated(selected_pathways[c("collection", "pathway")])
 )
 
-#### OXPHOS and lipid metabolism NES dot plot ####
-# Colours = database; shapes = statistical model
+#### OXPHOS and lipid metabolism NES plot preparation ####
+# Prepare NES and adjusted p-values for both models
 oxphos_fao_plot_df <- gsea_oxphos_fao |>
   filter(sig_main, sig_fmi, same_direction) |>
   mutate(
@@ -253,44 +254,66 @@ oxphos_fao_labels <- oxphos_fao_plot_df |>
 
 oxphos_fao_label_map <- setNames(oxphos_fao_labels$pathway_name, oxphos_fao_labels$pathway_id)
 
-p_oxphos_fao <- ggplot(oxphos_fao_plot_df, aes(NES, pathway_id, colour = collection_label, shape = model)) +
-  geom_vline(xintercept = 0, colour = "grey60", linetype = "dashed", linewidth = 0.5) +
-  geom_point(
-    aes(group = model),
-    position = position_dodge(width = 0.5, orientation = "y"),
-    size = 3.2
-  ) +
-  facet_grid(
-    process ~ ., scales = "free_y", space = "free_y",
-    labeller = labeller(process = c("OXPHOS" = "OXPHOS", "Lipid metabolism" = "Lipid\nmetabolism"))
-  ) +
-  scale_y_discrete(labels = oxphos_fao_label_map) +
-  scale_colour_manual(values = database_cols) +
-  scale_shape_manual(values = c("Main model" = 16, "Adj. FMI" = 17)) +
-  expand_limits(x = 0) +
-  labs(
-    title = "OXPHOS and lipid metabolism",
-    x = "Normalized enrichment score (NES)", y = NULL,
-    colour = NULL, shape = NULL
-  ) +
-  guides(
-    colour = guide_legend(order = 1, override.aes = list(shape = 16)),
-    shape = guide_legend(order = 2, override.aes = list(colour = "grey25"))
-  ) +
-  theme_minimal_custom() +
-  theme(
-    legend.position = "bottom", legend.box = "vertical",
-    legend.spacing.y = grid::unit(0.1, "cm"),
-    strip.background = element_blank(),
-    strip.text.y.right = element_text(
-      face = "bold", size = 11, angle = -90,
-      lineheight = 0.9, margin = margin(l = 8, r = 8)
-    ),
-    panel.spacing.y = grid::unit(1.2, "lines")
-  )
-ggsave(file.path(plot_dir, "gsea_oxphos_fao_nes.pdf"), p_oxphos_fao, width = 10, height = max(8, nrow(oxphos_fao_labels) * 0.55 + 3))
+#### MitoPathways: OXPHOS and lipid metabolism NES bar plots ####
+# Restrict to significant MitoPathways
+mito_nes_plot_df <- oxphos_fao_plot_df |>
+  filter(collection == "MitoCarta") |>
+  droplevels()
 
-p_oxphos_fao
+# Colours for statistical models
+model_cols <- c(
+  "Main model" = renoir_15[7],
+  "Adj. FMI" = renoir_15[4]
+)
+
+# Common NES axis
+nes_limits <- range(c(0, mito_nes_plot_df$NES))
+
+# Plotting function
+plot_mito_nes <- function(proc) {
+  df <- mito_nes_plot_df |>
+    filter(process == proc) |>
+    droplevels()
+
+  ggplot(df, aes(x = NES, y = pathway_id, fill = model)) +
+    geom_col(
+      position = position_dodge(width = 0.8, orientation = "y"),
+      width = 0.7
+    ) +
+    geom_vline(xintercept = 0, colour = "grey60", linewidth = 0.5) +
+    scale_y_discrete(labels = oxphos_fao_label_map) +
+    scale_x_continuous(limits = nes_limits) +
+    scale_fill_manual(values = model_cols) +
+    labs(
+      title = proc,
+      x = "Normalized enrichment score (NES)",
+      y = NULL, fill = NULL
+    ) +
+    theme_minimal_custom() +
+    theme(legend.position = "bottom")
+}
+
+# OXPHOS
+p_mito_oxphos_nes <- plot_mito_nes("OXPHOS")
+ggsave(file.path(plot_dir, "gsea_mito_oxphos_nes.pdf"), p_mito_oxphos_nes, width = 8, height = 5)
+
+# Lipid metabolism
+p_mito_lipid_nes <- plot_mito_nes("Lipid metabolism")
+ggsave(file.path(plot_dir, "gsea_mito_lipid_nes.pdf"), p_mito_lipid_nes, width = 8, height = 5)
+
+# Combined panel with separate axes
+p_mito_nes_panel <-
+  p_mito_oxphos_nes /
+  p_mito_lipid_nes +
+  plot_layout(
+    guides = "collect",
+    heights = c(
+      n_distinct(mito_nes_plot_df$pathway_id[mito_nes_plot_df$process == "OXPHOS"]) + 2,
+      n_distinct(mito_nes_plot_df$pathway_id[mito_nes_plot_df$process == "Lipid metabolism"]) + 2
+    )
+  ) &
+  theme(legend.position = "bottom")
+ggsave(file.path(plot_dir, "gsea_mito_nes_panel.pdf"), p_mito_nes_panel, width = 9, height = 10)
 
 #### Hallmark enrichment curves ####
 # Main model
@@ -335,8 +358,8 @@ LE_oxphos_fao_overlap |>
   mutate(shared_genes = map_chr(shared_genes, ~ paste(.x, collapse = ";"))) |>
   write_csv(file.path(table_dir, "liver_gsea_LE_oxphos_fao_overlap.csv"))
 
-#### Represented pathway genes ####
-# All represented genes and LE genes per selected pathway
+#### Pathway gene membership ####
+# All pathway genes present in the ranked transcriptome and their LE status
 LE_sets <- gsea_oxphos_fao |>
   mutate(
     pathway_id = paste(collection, pathway, sep = ": "),
@@ -453,8 +476,6 @@ process_gene_counts <- pathway_gene_membership |>
   )
 write_csv(process_gene_counts, file.path(table_dir, "liver_selected_process_gene_counts.csv"))
 
-process_gene_counts
-
 #### Gene expression data ####
 # Same filtered transcriptome and participants as the DESeq2 main model
 coldata_grp <- as.data.frame(colData(dds_grp)) |>
@@ -489,25 +510,17 @@ write_csv(batch_group_counts, file.path(table_dir, "liver_batch_group_counts.csv
 
 # Check model matrix rank
 full_design <- model.matrix(~ sex + age_v0_z + batch + twl_z + ffmi_group, data = coldata_grp)
-
-stopifnot(
-  nrow(full_design) == ncol(expr_mat),
-  qr(full_design)$rank == ncol(full_design)
-)
+stopifnot(nrow(full_design) == ncol(expr_mat), qr(full_design)$rank == ncol(full_design))
 
 # Preserve biological associations while removing estimated batch effects
-design_preserve <- model.matrix(~ sex + age_v0_z + twl_z + ffmi_group, data = coldata_grp)
-
+design_preserve <- model.matrix(~ sex + age_v0_z + twl_z + ffmi_group, data = coldata_grp) 
 expr_mat_bc <- limma::removeBatchEffect(
   expr_mat,
   batch = coldata_grp$batch,
   design = design_preserve
 )
 
-stopifnot(
-  identical(dimnames(expr_mat_bc), dimnames(expr_mat)),
-  all(is.finite(expr_mat_bc))
-)
+stopifnot(identical(dimnames(expr_mat_bc), dimnames(expr_mat)), all(is.finite(expr_mat_bc)))
 
 #### Selected OXPHOS and lipid metabolism gene expression ####
 # Genes in rows, participants in columns
@@ -522,11 +535,11 @@ stopifnot(
   all(is.finite(expr_selected_bc))
 )
 
-saveRDS(expr_selected, file.path(table_dir, "liver_selected_genes_vst.rds"))
-saveRDS(expr_selected_bc, file.path(table_dir, "liver_selected_genes_vst_batchcorrected.rds"))
-saveRDS(coldata_grp, file.path(table_dir, "liver_selected_genes_coldata.rds"))
-saveRDS(pathway_gene_membership, file.path(table_dir, "liver_selected_pathway_gene_membership.rds"))
-saveRDS(selected_gene_annot, file.path(table_dir, "liver_selected_gene_annotations.rds"))
+saveRDS(expr_selected, file.path(table_dir, "liver_selected_genes_vst.RDS"))
+saveRDS(expr_selected_bc, file.path(table_dir, "liver_selected_genes_vst_batchcorrected.RDS"))
+saveRDS(coldata_grp, file.path(table_dir, "liver_selected_genes_coldata.RDS"))
+saveRDS(pathway_gene_membership, file.path(table_dir, "liver_selected_pathway_gene_membership.RDS"))
+saveRDS(selected_gene_annot, file.path(table_dir, "liver_selected_gene_annotations.RDS"))
 
 #### Prepare expression data for plotting ####
 # Unique gene-participant expression table
@@ -550,44 +563,38 @@ stopifnot(
   !anyNA(all_selected_gene_expr$expr_vst_bc)
 )
 
-#### Gene expression boxplot function ####
-# Descriptive visualization of batch-corrected VST expression
+#### Expression violin plot functions ####
 group_n <- table(coldata_grp$ffmi_group)
-
 group_labels <- c(
   modest_low = paste0("Modest/low\n(n = ", group_n[["modest_low"]], ")"),
   high = paste0("High\n(n = ", group_n[["high"]], ")")
 )
 
-plot_gene_expression <- function(df, point_size = 0.8) {
-  ggplot(df, aes(ffmi_group, expr_vst_bc)) +
-    geom_boxplot(
-      aes(fill = ffmi_group),
-      colour = "black",
-      width = 0.55, outlier.shape = NA,
-      alpha = 0.3, linewidth = 0.4
-    ) +
-    geom_point(
-      aes(colour = ffmi_group),
-      position = position_jitter(width = 0.14, height = 0, seed = 13),
-      size = point_size, alpha = 0.65
-    ) +
+# General violin plot function
+plot_expression <- function(df, y_var, y_label) {
+  ggplot(df, aes(ffmi_group, .data[[y_var]])) +
+    geom_violin(aes(fill = ffmi_group), trim = FALSE) +
+    geom_boxplot(fill = "white", width = 0.1, outlier.shape = NA) +
     scale_fill_manual(values = group_cols) +
-    scale_colour_manual(values = group_cols) +
     scale_x_discrete(labels = group_labels) +
-    labs(x = NULL, y = "VST-normalized expression") +
+    labs(x = NULL, y = y_label) +
     theme_minimal_custom() +
     theme(legend.position = "none")
 }
 
-#### All represented pathway genes: boxplot panels ####
+# Individual gene expression
+plot_gene_expression <- function(df) {plot_expression(df, "expr_vst_bc", "Batch-corrected VST expression")}
+
+#### All pathway genes: violin plot panels ####
 # One multipage PDF per pathway
-# Bold labels indicate main-model LE membership
 if (make_all_gene_panels) {
+
+  all_genes_dir <- file.path(plot_dir, "violinplots", "all_gene_panels")
+  dir.create(all_genes_dir, recursive = TRUE, showWarnings = FALSE)
+
   for (pid in unique(pathway_gene_membership$pathway_id)) {
 
-    df <- all_selected_gene_expr |>
-      filter(pathway_id == pid)
+    df <- all_selected_gene_expr |> filter(pathway_id == pid)
 
     info <- df |>
       distinct(ensgene, gene_label, in_le_main) |>
@@ -596,7 +603,7 @@ if (make_all_gene_panels) {
     pages <- split(info$ensgene, ceiling(seq_len(nrow(info)) / 24))
 
     pdf(
-      file.path(plot_dir, paste0("expr_", file_stub(pid), "_all_genes.pdf")),
+      file.path(all_genes_dir, paste0("expr_", file_stub(pid), "_all_genes.pdf")),
       width = 14, height = 12, onefile = TRUE
     )
 
@@ -626,7 +633,7 @@ if (make_all_gene_panels) {
         ) +
         labs(
           title = paste(unique(df$collection_label), unique(df$pathway_name), sep = ": "),
-          subtitle = paste0("Page ", k, "/", length(pages), " | Bold = leading edge")
+          subtitle = paste0("Page ", k, "/", length(pages), " | Bold = leading edge") # main model LE genes in bold
         ) +
         theme(
           strip.text = ggtext::element_markdown(size = 9),
@@ -640,40 +647,147 @@ if (make_all_gene_panels) {
   }
 }
 
-#### Individual main-model LE gene boxplots ####
-# One plot per unique LE gene
+#### Individual main-model LE gene violin plots ####
+# One plot per unique LE gene within each biological process
 if (make_individual_LE_plots) {
 
-  individual_dir <- file.path(plot_dir, "boxplots", "individual")
-  dir.create(individual_dir, recursive = TRUE, showWarnings = FALSE)
+  for (proc in unique(pathway_gene_membership$process)) {
 
-  for (gid in le_gene_ids) {
+    individual_dir <- file.path(plot_dir, "violinplots", "individual", tolower(file_stub(proc)))
+    dir.create(individual_dir, recursive = TRUE, showWarnings = FALSE)
 
-    info <- pathway_gene_membership |>
-      filter(ensgene == gid, in_le_main)
+    LE_info <- pathway_gene_membership |>
+      filter(process == proc, in_le_main) |>
+      distinct(ensgene, gene_label)
 
-    df <- expr_long_bc |>
-      filter(ensgene == gid)
+    for (gid in LE_info$ensgene) {
 
-    p_le_gene <- plot_gene_expression(df, point_size = 1.1) +
+      info <- LE_info |> filter(ensgene == gid)
+
+      df <- expr_long_bc |> filter(ensgene == gid)
+
+      p_le_gene <- plot_gene_expression(df) +
+        labs(
+          title = info$gene_label,
+          subtitle = paste("Leading edge:", proc)
+        ) +
+        theme(plot.title = element_text(face = "bold.italic"))
+
+      ggsave(
+        file.path(individual_dir, paste0("expr_LE_", file_stub(info$gene_label), "_", gid, ".pdf")),
+        p_le_gene, width = 4.5, height = 4.8
+      )
+    }
+  }
+}
+
+#### Combined MitoPathway z-scores ####
+# All genes of selected MitoPathways present in the ranked transcriptome
+# Combined z-score = sum of gene-wise z-scores / sqrt(number of genes)
+mito_gene_ids <- pathway_gene_membership |>
+  filter(collection == "MitoCarta") |>
+  pull(ensgene) |>
+  unique()
+mito_expr_bc <- expr_selected_bc[mito_gene_ids, , drop = FALSE]
+
+# Exclude genes with zero or non-finite variance
+mito_gene_sd <- apply(mito_expr_bc, 1, sd)
+mito_expr_bc <- mito_expr_bc[is.finite(mito_gene_sd) & mito_gene_sd > 0, , drop = FALSE]
+
+# Gene-wise standardization across all participants
+mito_expr_z <- t(scale(t(mito_expr_bc)))
+
+stopifnot(
+  nrow(mito_expr_z) > 0,
+  all(is.finite(mito_expr_z)),
+  identical(colnames(mito_expr_z), coldata_grp$id)
+)
+
+# Gene-level z-scores in long format
+mito_expr_z_long <- as.data.frame(mito_expr_z) |>
+  rownames_to_column("ensgene") |>
+  pivot_longer(-ensgene, names_to = "id", values_to = "gene_z")
+
+# Combined z-score per participant and pathway
+mito_pathway_z <- pathway_gene_membership |>
+  filter(collection == "MitoCarta") |>
+  inner_join(mito_expr_z_long, by = "ensgene", relationship = "many-to-many") |>
+  group_by(pathway_id, pathway, pathway_name, process, id) |>
+  summarize(
+    n_genes = n_distinct(ensgene),
+    pathway_z = sum(gene_z) / sqrt(n_genes),
+    .groups = "drop"
+  ) |>
+  left_join(
+    coldata_grp |>
+      select(id, ffmi_group, batch),
+    by = "id"
+  ) |>
+  left_join(
+    gsea_mito_focus |>
+      select(pathway, NES, padj, size),
+    by = "pathway"
+  )
+
+stopifnot(
+  !anyDuplicated(mito_pathway_z[c("pathway_id", "id")]),
+  all(is.finite(mito_pathway_z$pathway_z)),
+  !anyNA(mito_pathway_z$ffmi_group),
+  !anyNA(mito_pathway_z$padj),
+  nrow(mito_pathway_z) == nrow(gsea_mito_focus) * nrow(coldata_grp)
+)
+
+# Check number of genes contributing to pathway scores
+mito_z_gene_counts <- mito_pathway_z |>
+  distinct(pathway_id, pathway_name, process, n_genes, size) |>
+  mutate(n_excluded = size - n_genes)
+
+mito_z_gene_counts
+
+# Save participant-level pathway scores for downstream correlations
+saveRDS(mito_pathway_z, file.path(table_dir, "liver_mitopathway_z_scores.RDS"))
+
+#### Individual MitoPathway z-score violin plots ####
+# GSEA q = main-model BH-adjusted GSEA p-value
+for (proc in unique(mito_pathway_z$process)) {
+
+  pathway_dir <- file.path(
+    plot_dir, "violinplots", "pathways", tolower(file_stub(proc))
+  )
+  dir.create(pathway_dir, recursive = TRUE, showWarnings = FALSE)
+
+  pathway_ids <- mito_pathway_z |>
+    filter(process == proc) |>
+    pull(pathway_id) |>
+    unique()
+
+  for (pid in pathway_ids) {
+
+    df <- mito_pathway_z |>
+      filter(pathway_id == pid)
+
+    q_label <- paste0("GSEA q = ", signif(unique(df$padj), 2))
+
+    p_mito_pathway <- plot_expression(
+      df, "pathway_z", "Combined pathway z-score"
+    ) +
       labs(
-        title = unique(info$gene_label),
-        subtitle = str_wrap(
-          paste("Leading edge:", paste(unique(info$process), collapse = "; ")),
-          width = 40
-        )
+        title = str_wrap(unique(df$pathway_name), width = 35),
+        subtitle = q_label
       ) +
-      theme(plot.title = element_text(face = "bold.italic"))
+      theme(
+        plot.title = element_text(face = "bold"),
+        plot.subtitle = element_text(hjust = 0.5)
+      )
     ggsave(
-      file.path(individual_dir, paste0("expr_LE_", file_stub(unique(info$gene_label)), "_", gid, ".pdf")),
-      p_le_gene, width = 4.5, height = 4.8
+      file.path(pathway_dir, paste0("expr_", file_stub(pid), "_z_score.pdf")),
+      p_mito_pathway, width = 4.5, height = 4.8
     )
   }
 }
 
-#### LE gene expression heatmaps (optional) ####
+#### LE gene expression heatmaps ####
 # Main-model LE genes, separately for OXPHOS and lipid metabolism
-# Gene-wise z-scores of batch-corrected VST expression
 if (make_LE_heatmaps) {
 
   le_expr_cols <- circlize::colorRamp2(
