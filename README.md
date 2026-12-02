@@ -14,20 +14,23 @@ post-surgical microbiome shifts and metabolic outcomes.
 - **Other omics:** bulk RNA-seq (liver, jejunum, visceral/subcutaneous fat); serum metabolomics; dietary macronutrient intake
 - **Language:** R
 
-The code covers data cleaning and cohort definition, split into a clinical
-layer (`0a`), a microbiome/HUMAnN/metabolomics layer (`0b`), an RNA-seq
-layer (`0c`), and a liver subcohort (`0d`); Table 1 and a baseline liver
-histology table, stratified by 1-year %FFMI change (`1a`–`1b`); baseline
-microbiome descriptive analyses — alpha diversity, beta diversity and
-composition, stratified the same way (`2a`–`2c`); a gradient-boosting
-(XGBeast/XGBoost) pipeline that ranks baseline species and, separately,
-baseline serum metabolites by how well they classify high vs. modest/low
-1-year %FFMI loss, with each model's top-15 features checked by
-logistic-regression forest plots (`3a`–`3c`); correlation analyses relating
-the species most predictive of 1-year FFMI change to HUMAnN pathways, the
-serum metabolome, and baseline dietary macronutrient intake (`4a`–`4c`); and
-liver and visceral adipose tissue RNA-seq, in the full cohort and the liver
-subcohort (`5a`–`5c`), still under active development.
+The code is organised in numbered stage folders under `scripts/`:
+
+- **`0_datacleaning/`** — data cleaning and cohort definition: clinical,
+  microbiome/HUMAnN/metabolomics, bulk RNA-seq, and the liver subcohort.
+- **`1_tables/`** — Table 1 and a baseline liver histology table, stratified
+  by 1-year %FFMI change.
+- **`2_microbiome/`** — baseline microbiome descriptive analyses (alpha
+  diversity, beta diversity, composition), stratified the same way.
+- **`3_ml/`** — a gradient-boosting (XGBeast/XGBoost) pipeline that ranks
+  baseline species and, separately, baseline serum metabolites by how well
+  they classify high vs. modest/low 1-year %FFMI loss, with each model's
+  top-15 features checked by logistic-regression forest plots.
+- **`4_rnaseq/`** — tissue RNA-seq (one subfolder per tissue: liver, visceral
+  adipose, subcutaneous adipose, jejunum): differential expression between
+  1-year %FFMI loss groups, correlations with the ML top-15 species and the
+  serum metabolome, and, for liver, gene set enrichment analysis with a
+  mitochondrial (MitoCarta3.0) focus.
 
 ---
 
@@ -36,39 +39,58 @@ subcohort (`5a`–`5c`), still under active development.
 ```
 baria_muscle/
 ├── scripts/
-│   ├── 0a_datacleaning_clinical.R          # Clinical cleaning, derived variables, cohort definition
-│   ├── 0b_datacleaning_omics.R             # Microbiome, HUMAnN pathway & metabolomics cleaning
-│   ├── 0c_datacleaning_rnaseq.R            # Bulk RNA-seq cleaning, split by tissue
-│   ├── 0d_datacleaning_liver_subset.R      # Liver subcohort (BIA + shotgun + liver histology + liver RNA-seq)
-│   ├── 1a_tableone_ffmi_1y.R               # Table 1, stratified by 1-year %FFMI change group
-│   ├── 1b_liverhistology_table.R           # Baseline liver histology by 1-year %FFMI change group (full cohort and liver subcohort)
-│   ├── 2a_mb_alphadiversity_ffmi_1y.R      # Alpha diversity (Shannon, Simpson, observed richness)
-│   ├── 2b_mb_betadiversity_ffmi_1y.R       # Beta diversity (Bray–Curtis PCoA)
-│   ├── 2c_mb_composition_ffmi_1y.R         # Compositional bar plots (top 20 species)
-│   ├── 3a_ml_prep.R                        # Build XGBeast input tables per predictor set (species, metabolites) x outcome x subgroup
-│   ├── 3b_ml_run.sh                        # SLURM job: fit XGBeast models for every outcome/subgroup of one predictor set
-│   ├── 3c_ml_process.R                     # Feature importance, logistic-regression forest plots, ROC AUC violin plots
-│   ├── 4a_humann_pathways.R                # Top-15 species x HUMAnN pathway correlations
-│   ├── 4b_mb_metabolome_correlations.R     # Top-15 species x serum metabolome correlations
-│   ├── 4c_mb_diet_correlations.R           # Top-15 species x dietary macronutrient correlations
-│   ├── 5a_liver_rnaseq.R                   # Liver RNA-seq: DE by FFMI change group; DE genes vs. top-15 species and metabolome — in progress
-│   ├── 5b_vadipose_rnaseq.R                # Visceral adipose RNA-seq: same analysis as 5a — in progress
-│   ├── 5c_liver_rnaseq_livercohort.R       # 5a repeated in the liver subcohort — in progress
+│   ├── 0_datacleaning/
+│   │   ├── 1_clinical.R                    # Clinical cleaning, derived variables, cohort definition
+│   │   ├── 2_omics.R                       # Microbiome, HUMAnN pathway & metabolomics cleaning
+│   │   ├── 3_rnaseq.R                      # Bulk RNA-seq cleaning and sample QC, split by tissue
+│   │   └── 4_liver_subset.R                # Liver subcohort (BIA + shotgun + liver histology + liver RNA-seq)
+│   ├── 1_tables/
+│   │   ├── 1_tableone_ffmi_1y.R            # Table 1, stratified by 1-year %FFMI change group
+│   │   └── 2_liverhistology_table.R        # Baseline liver histology by 1-year %FFMI change group (full cohort and liver subcohort)
+│   ├── 2_microbiome/
+│   │   ├── 1_alphadiversity_ffmi_1y.R      # Alpha diversity (Shannon, Simpson, observed richness)
+│   │   ├── 2_betadiversity_ffmi_1y.R       # Beta diversity (Bray–Curtis PCoA)
+│   │   └── 3_composition_ffmi_1y.R         # Compositional bar plots (top 20 species)
+│   ├── 3_ml/
+│   │   ├── 1_ml_prep.R                     # Build XGBeast input tables per predictor set (species, metabolites) x outcome x subgroup
+│   │   ├── 2_ml_run.sh                     # SLURM job: fit XGBeast models for every outcome/subgroup of one predictor set
+│   │   └── 3_ml_process.R                  # Feature importance, logistic-regression forest plots, ROC AUC violin plots
+│   ├── 4_rnaseq/
+│   │   ├── 1_liver/
+│   │   │   ├── 1_liver_deseq2.R            # DE by 1-year %FFMI loss group (genome-wide + pre-specified gene set); DE genes x top-15 species and metabolome
+│   │   │   ├── 2_liver_mito_deseq2.R       # DE restricted to MitoCarta3.0 genes (exploratory)
+│   │   │   ├── 3_liver_gsea.R              # Preranked GSEA: Hallmark, Reactome, MitoPathways3.0
+│   │   │   ├── 4_liver_gsea_mito.R         # OXPHOS and lipid-metabolism pathways: NES plots, leading-edge genes
+│   │   │   └── 5_liver_gsea_metab_mb.R     # Leading-edge genes x serum metabolome x gut microbial species
+│   │   ├── 2_vadipose/
+│   │   │   └── 1_vadipose_deseq2.R         # Visceral adipose: DE (genome-wide + adipose gene set); DE genes x top-15 species and metabolome
+│   │   ├── 3_scadipose/
+│   │   │   └── 1_scadipose_deseq2.R        # Subcutaneous adipose: same analysis as visceral adipose
+│   │   └── 4_jejunum/
+│   │       └── 1_jejunum_deseq2.R          # Jejunum: genome-wide DE; DE genes x top-15 species and metabolome
 │   └── assets/
-│       ├── functions.R                     # Shared helper functions (plotting themes, XGBeast I/O, species/metabolite labels)
+│       ├── functions.R                     # Shared helper functions (plotting themes, XGBeast I/O, species/metabolite labels, gene annotation)
+│       ├── install_bioc_packages.R         # Installs Bioconductor packages pixi cannot provide (org.Hs.eg.db, GSVA)
+│       ├── download_mitocarta.R            # Downloads MitoCarta3.0 gene inventory and MitoPathways3.0 gene sets
 │       ├── XGBeast_new.py                  # Repeated-CV XGBoost + feature-importance framework
-│       └── param_grid.json                 # XGBoost hyperparameter grid used by 3b
-├── pixi.toml                               # Environment manifest
+│       └── param_grid.json                 # XGBoost hyperparameter grid used by 3_ml/2_ml_run.sh
+├── pixi.toml                               # Environment manifest and pixi tasks
 ├── pixi.lock                               # Locked environment
 ├── .gitignore
 └── README.md
 ```
 
-Scripts are numbered and run in that order. Earlier versions of several
-scripts — baseline-FFMI-status Table 1/diversity/composition scripts, and a
-standalone species/pathway-vs-FFMI mixed-model screen that predates the
-ML-first pipeline — are kept locally in a **git-ignored** `scripts/archive/`
-and are not tracked in this repository.
+Stage folders, and scripts within each folder, are numbered and run in that
+order. Below, scripts are referred to by their path relative to `scripts/`
+(e.g. `0_datacleaning/1_clinical.R`).
+
+Earlier and exploratory scripts are kept locally in **git-ignored**
+`archive/` folders (`scripts/archive/`, or an `archive/` inside a stage
+folder) and are not tracked in this repository. These include the
+baseline-FFMI-status Table 1/diversity/composition scripts, a standalone
+species/pathway-vs-FFMI mixed-model screen that predates the ML-first
+pipeline, and correlation analyses of the ML top-15 species against HUMAnN
+pathways, the serum metabolome and baseline dietary macronutrient intake.
 
 The `data/` and `results/` directories, and the pixi environment
 (`.pixi/`), are also git-ignored: they are created and populated locally when the
@@ -76,27 +98,38 @@ scripts run (see **Data** below) and are not part of the repository.
 
 ### Order of execution
 
-`0a` runs first (clinical cleaning) and writes the processed clinical
-datasets; `0b` runs next and reads `0a`'s output alongside the raw
-microbiome, HUMAnN and metabolomics files to write the processed omics
-datasets; `0c` also reads `0a`'s output (to restrict to the analysis cohort)
-alongside the raw RNA-seq counts, runs a per-tissue sample QC (library size and
-PCA) and writes one processed dataset per tissue (see **Tissue RNA-seq**).
-`0d` reads the outputs of `0a`–`0c` and writes the liver-subcohort datasets.
-`1a` and the `2*` descriptive scripts are independent of one another and read
-the processed data written by `0a`/`0b`; `1b` additionally needs `0d`.
+**Data cleaning (`0_datacleaning/`).** `1_clinical.R` runs first and writes
+the processed clinical datasets; `2_omics.R` reads its output alongside the
+raw microbiome, HUMAnN and metabolomics files to write the processed omics
+datasets; `3_rnaseq.R` also reads the clinical output (to restrict to the
+analysis cohort) alongside the raw RNA-seq counts, runs a per-tissue sample QC
+(library size and PCA) and writes one processed dataset per tissue (see
+**Tissue RNA-seq**); `4_liver_subset.R` reads the outputs of the first three
+and writes the liver-subcohort datasets.
 
-`3a` (build ML input) → `3b` (fit XGBeast models, typically on a SLURM
-cluster) → `3c` (feature importance, logistic-regression check of each
+**Tables and microbiome descriptives (`1_tables/`, `2_microbiome/`).**
+Independent of one another; they read the processed clinical and omics data.
+`1_tables/2_liverhistology_table.R` additionally needs the liver subcohort.
+
+**Machine learning (`3_ml/`).** `1_ml_prep.R` (build ML input) →
+`2_ml_run.sh` (fit XGBeast models, typically on a SLURM cluster) →
+`3_ml_process.R` (feature importance, logistic-regression check of each
 model's top-15 features, and ROC AUC violin plots) must run in that order,
 since each step reads the previous step's output under `results/mlmodels/`
-(species) and `results/mlmodels_metab/` (metabolites). `4a`, `4b` and `4c` are independent of one another but
-all three depend on `3b`'s output for the `perc_change_ffmi_v4`/`all` model,
-from which they take the top-15 species most predictive of 1-year FFMI
-change. `5a` and `5b` additionally depend on `0c` (liver and visceral adipose RNA-seq,
-respectively) and on `3c`'s forest-plot output for that same model, to colour
-species by the direction of their association with FFMI change. `5c` has the
-same dependencies as `5a`, plus `0d`.
+(species) and `results/mlmodels_metab/` (metabolites).
+
+**Tissue RNA-seq (`4_rnaseq/`).** All tissue scripts need the processed
+RNA-seq data and the ML output: they take the top-15 species of the
+`perc_change_ffmi_v4_group`/`all` species model, coloured by the direction of
+their association in `3_ml_process.R`'s forest-plot output. Within
+`1_liver/`, the scripts run in numbered order: `2_liver_mito_deseq2.R` and
+`3_liver_gsea.R` read the DE output of `1_liver_deseq2.R`,
+`4_liver_gsea_mito.R` reads the GSEA results and the fitted DESeq2 object,
+and `5_liver_gsea_metab_mb.R` reads the leading-edge gene selection written by
+`4_liver_gsea_mito.R`. The adipose and jejunum scripts are independent of the
+liver scripts and of each other.
+
+The pixi tasks encode this order (see **Dependencies**).
 
 ---
 
@@ -114,14 +147,14 @@ same dependencies as `5a`, plus `0d`.
 | `251002_BARIA_macronutrients.RDS` | Baseline dietary macronutrient intake, per diary tool (`V1`) |
 | `RNASeq.Counttable.kallisto.39546.1453.2025-01.29.RDS` | Bulk RNA-seq (kallisto) count table, one column per sample across liver, subcutaneous fat, visceral fat and jejunum |
 
-**Outputs written by `0a`** to `data/processed_data/` (clinical):
+**Outputs written by `0_datacleaning/1_clinical.R`** to `data/processed_data/` (clinical):
 
 | File | Description |
 |------|-------------|
 | `BARIA_muscle_long.{RDS,csv}` | Long clinical dataset (one row per participant × visit) |
 | `BARIA_muscle_wide.{RDS,csv}` | Wide clinical dataset (one row per participant) |
 
-**Outputs written by `0b`** to `data/processed_data/` (omics; `0b` reads `0a`'s
+**Outputs written by `0_datacleaning/2_omics.R`** to `data/processed_data/` (omics; reads the clinical
 `BARIA_muscle_wide.RDS` to restrict samples to the analysis cohort):
 
 | File | Description |
@@ -132,8 +165,8 @@ same dependencies as `5a`, plus `0d`.
 | `BARIA_humann_pathways_long.RDS` | HUMAnN pathway table reshaped to long form, restricted to faecal samples in the analysis cohort, `UNMAPPED`/`UNINTEGRATED` removed |
 | `BARIA_metabolon_clean.RDS` | Baseline serum metabolomics phyloseq object: unidentified/sparse (>10% imputed) compounds dropped, log10-transformed and z-scored |
 
-**Outputs written by `0c`** to `data/processed_data/` (RNA-seq; `0c` reads
-`0a`'s `BARIA_muscle_wide.RDS` to restrict samples to the analysis cohort,
+**Outputs written by `0_datacleaning/3_rnaseq.R`** to `data/processed_data/` (RNA-seq; reads
+the clinical `BARIA_muscle_wide.RDS` to restrict samples to the analysis cohort,
 keeps baseline (`V1`) samples only, and drops duplicated `REFER` runs and
 non-numeric/comma-decimal artefacts in the raw counts):
 
@@ -144,16 +177,16 @@ non-numeric/comma-decimal artefacts in the raw counts):
 | `BARIA_vFat_RNAseq.RDS` | Visceral fat RNA-seq raw counts, same structure |
 | `BARIA_subFat_RNAseq.RDS` | Subcutaneous fat RNA-seq raw counts, same structure |
 | `BARIA_Liver_RNAseq_vst.RDS` | Liver: DESeq2 size factor + VST-normalised expression for QC-retained samples only; size factors, expression filter (≥10 normalised reads in ≥50% of participants) and VST computed on the retained samples |
-| `BARIA_Liver_RNAseq_vst_batchcorrected.RDS` | Liver: same VST with sequencing batch removed — used for the correlations in `5a` (written only for tissues with more than one known batch) |
+| `BARIA_Liver_RNAseq_vst_batchcorrected.RDS` | Liver: same VST with sequencing batch removed — used for the gene–species/metabolite correlations in `4_rnaseq/` (written only for tissues with more than one known batch) |
 | `BARIA_Jejunum_RNAseq_vst.RDS` | Jejunum: same processing |
-| `BARIA_vFat_RNAseq_vst.RDS` | Visceral fat: same processing — used by `5b` |
+| `BARIA_vFat_RNAseq_vst.RDS` | Visceral fat: same processing |
 | `BARIA_subFat_RNAseq_vst.RDS` | Subcutaneous fat: same processing |
 
-`0c` also writes its sample-QC outputs: `results/graphs/RNAseq/qc_librarysize_<tissue>.pdf`,
+`0_datacleaning/3_rnaseq.R` also writes its sample-QC outputs: `results/graphs/RNAseq/qc_librarysize_<tissue>.pdf`,
 `results/graphs/RNAseq/qc_pca_<tissue>.pdf` and `results/tables/rnaseq_qc_samples.csv`
 (see **Tissue RNA-seq**).
 
-**Outputs written by `0d`** to `data/processed_data/` (liver subcohort:
+**Outputs written by `0_datacleaning/4_liver_subset.R`** to `data/processed_data/` (liver subcohort:
 participants with valid baseline BIA, baseline shotgun, baseline liver
 histology and QC-passing liver RNA-seq; sex-specific %FFMI change tertiles
 recomputed within the subcohort):
@@ -161,10 +194,10 @@ recomputed within the subcohort):
 | File | Description |
 |------|-------------|
 | `BARIA_muscle_{wide,long}_livercohort.RDS` | Clinical datasets restricted to the subcohort |
-| `BARIA_Liver_RNAseq{,_vst,_vst_batchcorrected}_livercohort.RDS` | `0c`'s liver RNA-seq files, restricted to the subcohort |
+| `BARIA_Liver_RNAseq{,_vst,_vst_batchcorrected}_livercohort.RDS` | The liver RNA-seq files above, restricted to the subcohort |
 | `BARIA_liver_subcohort_ids.csv` | Subcohort participant IDs |
 
-`0d` also writes a participant flow table (`results/tables/liver_subcohort_flow.csv`).
+`0_datacleaning/4_liver_subset.R` also writes a participant flow table (`results/tables/liver_subcohort_flow.csv`).
 
 Visit coding: `v0` = baseline (raw `V-1` / MetaPhlAn `Time_Point == "V-1"`),
 `v2`–`v5` = yearly follow-ups, `v6` = 5 years, `v7` = 10 years.
@@ -196,7 +229,7 @@ analysis (BIA)** (Maltron BioScan 920). The **50 kHz resistance** is the value
 carried into the fat-free-mass / skeletal-muscle-mass equations, as is standard
 for whole-body prediction.
 
-### Internal-consistency and device-range checks (in `0a`)
+### Internal-consistency and device-range checks (in `0_datacleaning/1_clinical.R`)
 
 Applied per baseline record:
 
@@ -214,7 +247,7 @@ Applied per baseline record:
 Records failing any check at baseline are excluded from the analysis cohort
 (together with the antibiotic and shotgun-availability criteria above). A small
 number of individually reviewed records are additionally hard-excluded (their BIA
-marked invalid) in `0a`, flagged in-line for supervisor review.
+marked invalid) in `0_datacleaning/1_clinical.R`, flagged in-line for supervisor review.
 
 ### Permitted manual corrections
 
@@ -237,7 +270,7 @@ source record. Two correction types are used:
 
 Values that are plausible but extreme (true statistical outliers) are **not**
 edited; they are retained and handled analytically rather than corrected. All
-manual corrections are hard-coded per participant-visit in `0a` and flagged
+manual corrections are hard-coded per participant-visit in `0_datacleaning/1_clinical.R` and flagged
 in-line for supervisor review. No participant identifiers are reproduced in this
 document.
 
@@ -245,7 +278,7 @@ document.
 
 ## Formulas
 
-All formulas applied in `0a_datacleaning_clinical.R`. Superscripts refer to the
+All formulas applied in `0_datacleaning/1_clinical.R`. Superscripts refer to the
 **References** section.
 
 ### Body composition
@@ -397,15 +430,16 @@ practice in sarcopenic-obesity research of using the lowest sex-stratified terti
 Percentage change in FFMI from baseline (at `v4` and `v5`) is grouped within
 **sex**: the lowest tertile (most negative change) is labelled **"high"**
 (high FFMI loss); the remainder **"modest/low"**. This is the grouping
-(`perc_change_ffmi_v4_group`) used to stratify Table 1 (`1a`) and the
-microbiome descriptive analyses (`2a`–`2c`).
+(`perc_change_ffmi_v4_group`) used to stratify Table 1 (`1_tables/`), the
+microbiome descriptive analyses (`2_microbiome/`) and the ML outcomes and
+RNA-seq DE (`3_ml/`, `4_rnaseq/`).
 
 ### Medication categories
 
 Free-text baseline medication is lower-cased, typo-corrected, and matched with
 word-boundary regular expressions to derive binary (`yes`/`no`) indicators per
 drug and per class. The operational term lists (Dutch and English generics and
-brand names) are defined inline in `0a`; the categories are:
+brand names) are defined inline in `0_datacleaning/1_clinical.R`; the categories are:
 
 | Category | Sub-classes captured |
 |----------|----------------------|
@@ -418,12 +452,12 @@ brand names) are defined inline in `0a`; the categories are:
 | **Antibiotics** | penicillins, tetracyclines, macrolides, fluoroquinolones, lincosamides, nitroimidazoles, urinary-tract agents, sulfonamides |
 
 Two of these carry into the modelling: **antibiotics** are a cohort exclusion
-(above), and diabetes medication and **statins** enter the `1a` Table 1
+(above), and diabetes medication and **statins** enter the Table 1
 variable set.
 
 ---
 
-## Table 1 (1a)
+## Table 1 (`1_tables/`)
 
 Baseline and 1-year characteristics, stratified by the **1-year %FFMI change
 group** (`perc_change_ffmi_v4_group`, see *FFMI trajectory groups* above):
@@ -439,34 +473,34 @@ significance stars.
 Output as CSV (`results/tables/t1_ffmi_loss_*.csv`) and as a styled `gt` HTML
 table (`results/tables/t1_ffmi_loss_v0_v4_gt.html`).
 
-`1b_liverhistology_table.R` tabulates baseline liver histology by the same
-1-year %FFMI change group, in the full cohort and in the liver subcohort (`0d`).
+`1_tables/2_liverhistology_table.R` tabulates baseline liver histology by the same
+1-year %FFMI change group, in the full cohort and in the liver subcohort (`0_datacleaning/4_liver_subset.R`).
 
 ---
 
 ## Microbiome analysis
 
-### Descriptive analyses (2a–2c)
+### Descriptive analyses (`2_microbiome/`)
 
 - Composition, alpha and beta diversity use the **full shotgun table without
   prefiltering**; per-sample relative abundances sum to ~100%.
 - Alpha diversity: Shannon, Simpson and observed richness. Beta diversity:
   Bray–Curtis distances with PCoA. Composition: the top 20 species.
 - All three are stratified by the **1-year %FFMI change group** (high vs.
-  modest/low loss — the same grouping as `1a`'s Table 1), rather than by
+  modest/low loss — the same grouping as Table 1), rather than by
   baseline FFMI status.
 
 The baseline-FFMI-status versions of these three scripts, and a standalone
 mixed-model screen relating baseline species abundance to FFMI trajectory
 across the whole filtered species set (LINDA/LM/LMM), have been superseded by
-the ML-first workflow below (`3a`–`3c`) and are kept only in
-`scripts/archive/`. Classical testing of baseline-abundance effects now runs
-as a logistic regression on each XGBeast model's top-15 features (`3c`),
+the ML-first workflow below (`3_ml/`) and are kept only in the
+git-ignored `scripts/archive/`. Classical testing of baseline-abundance effects now runs
+as a logistic regression on each XGBeast model's top-15 features (`3_ml/3_ml_process.R`),
 rather than as an independent full-species screen.
 
 ---
 
-## Machine-learning pipeline (3a–3c)
+## Machine-learning pipeline (`3_ml/`)
 
 A gradient-boosting layer that lets all baseline features compete jointly
 (rather than one at a time) and ranks them by predictive contribution, using
@@ -484,7 +518,7 @@ its own results tree:
 Both sets use the same two binary outcomes, coded 1 = high loss:
 
 - **`perc_change_ffmi_v4_group`**: high vs. modest/low 1-year %FFMI loss
-  (lowest sex-specific tertile of %FFMI change `v0` → `v4`, from `0a`).
+  (lowest sex-specific tertile of %FFMI change `v0` → `v4`, from `0_datacleaning/1_clinical.R`).
 - **`perc_change_ffmi_v4_group_adj_fmi`**: the same grouping after
   residualising %FFMI change on baseline FMI within each sex.
 
@@ -493,22 +527,22 @@ outcome groups are defined on the full clinical cohort, and each model then
 keeps the subjects who have data for that predictor set, so N differs between
 the two sets (species: 298 all / 60 male / 238 female; metabolites: 282 / 56 / 226).
 
-- **`3a_ml_prep.R`** writes one XGBeast `input_data/` folder per predictor set ×
+- **`1_ml_prep.R`** writes one XGBeast `input_data/` folder per predictor set ×
   outcome × subgroup, at `<results tree>/<outcome>/<subgroup>/`.
-- **`3b_ml_run.sh`** is a SLURM batch script that calls `XGBeast_new.py` once
+- **`2_ml_run.sh`** is a SLURM batch script that calls `XGBeast_new.py` once
   per outcome × subgroup (2 × 3 models) for one predictor set, with a grid
   search (`param_grid.json`), 200 iterations and a fixed random seed. The
   predictor set is the first argument (default `species`):
 
   ```bash
-  sbatch scripts/3b_ml_run.sh          # species     -> results/mlmodels/
-  sbatch scripts/3b_ml_run.sh metab    # metabolites -> results/mlmodels_metab/
+  sbatch scripts/3_ml/2_ml_run.sh          # species     -> results/mlmodels/
+  sbatch scripts/3_ml/2_ml_run.sh metab    # metabolites -> results/mlmodels_metab/
   ```
 
   The metabolite models have about 4.7× as many features as the species models
   and take longer; raise the time limit if needed
-  (`sbatch --time=12:00:00 scripts/3b_ml_run.sh metab`).
-- **`3c_ml_process.R`** loops over both predictor sets and, per outcome,
+  (`sbatch --time=12:00:00 scripts/3_ml/2_ml_run.sh metab`).
+- **`3_ml_process.R`** loops over both predictor sets and, per outcome,
   writes the AUC metrics across subgroups (`<outcome>_metrics.csv`,
   `<outcome>_auc.pdf`). Per subgroup it plots the top-15 features by
   importance and their levels per outcome group. It then checks each feature
@@ -519,7 +553,7 @@ the two sets (species: 298 all / 60 male / 238 female; metabolites: 282 / 56 / 2
   `forest_plot_top15.pdf`. Odds ratios are per log10 abundance for species
   (half-minimum pseudocount) and per SD for metabolites (already log10 +
   z-scored). The feature column is named `species` or `metabolite`. The
-  species CSVs are read downstream by `get_top_species()` and `4b`/`4c`/`5*`.
+  species CSVs are read downstream by `get_top_species()` in the `4_rnaseq/` scripts.
   The script finishes with a ROC AUC violin plot per predictor set in
   `results/graphs/ml_auc/` (`ffmi_group_models_auc_violin.pdf`,
   `ffmi_group_models_auc_violin_metab.pdf`).
@@ -530,51 +564,15 @@ the two sets (species: 298 all / 60 male / 238 female; metabolites: 282 / 56 / 2
 > associated with the outcome (share of high-loss subjects ranges from 10% to
 > 47% across batches; χ² p = 0.0002). Batch-driven metabolites can therefore
 > rank highly in the metabolite models without reflecting biology; this is
-> not yet corrected for in `0b`.
+> not yet corrected for in `0_datacleaning/2_omics.R`.
 
 ---
 
-## Correlation analyses (4a–4c)
+## Tissue RNA-seq (`0_datacleaning/3_rnaseq.R`, `4_rnaseq/`)
 
-All three scripts take the **top-15 species by feature importance** from the
-`perc_change_ffmi_v4`/`all` XGBeast model (`3b`'s output) — i.e. the baseline
-species most predictive of 1-year FFMI change — and correlate their
-`log10`-transformed baseline relative abundance against an external baseline
-dataset, using Spearman correlations. Species labels in every heatmap are
-coloured by the direction of that species' effect on FFMI change (`3c`'s
-forest-plot estimate for this model).
+### Cleaning and sample QC
 
-- **`4a_humann_pathways.R`** — correlates the top-15 species against baseline
-  HUMAnN pathways retained at >5 CPM in ≥30% of baseline samples, with
-  Benjamini–Hochberg FDR applied per species across pathways. Writes a
-  species × pathway `ComplexHeatmap` (all FDR-significant pairs, plus a
-  compact top-15-pathway version) to `results/graphs/HUMAnN/`, and saves the
-  set of implicated pathways to `data/processed_data/HUMAnN_selected_pathways.RDS`.
-- **`4b_mb_metabolome_correlations.R`** — correlates the top-15 species
-  against every baseline serum metabolite in `BARIA_metabolon_clean.RDS`,
-  with Benjamini–Hochberg FDR across all species × metabolite pairs. Writes
-  the full correlation table, a scatter plot per species (one panel per
-  FDR-significant metabolite), and `ComplexHeatmap` species × metabolite
-  heatmaps — all FDR-significant metabolites, a top-25-by-hit-count compact
-  version, and a further compact version restricted to species with ≥10
-  significant hits among those top metabolites — annotated by Metabolon
-  super-pathway, to `results/graphs/mb_metabolome_correlations/`.
-- **`4c_mb_diet_correlations.R`** — correlates the top-15 species against
-  baseline energy-normalised macronutrient intake (carbohydrate, protein,
-  fat, saturated fat, fibre, alcohol, plus total energy) from
-  `251002_BARIA_macronutrients.RDS`, run separately per dietary-diary tool
-  and once pooled ("overall"). Species are additionally required to be
-  present in **≥ 30%** of participants within each group's subset before
-  testing. Because little survives FDR correction at this sample size,
-  significance here is reported **nominal** (uncorrected `p < 0.05`), not
-  FDR-corrected. Outputs (correlation table, scatter plots, heatmap) are
-  written per group to `results/graphs/mb_diet_correlations/<group>/`.
-
----
-
-## Tissue RNA-seq (0c, 5a–5c) — in progress
-
-`0c_datacleaning_rnaseq.R` cleans the raw kallisto count table into one
+`0_datacleaning/3_rnaseq.R` cleans the raw kallisto count table into one
 VST-normalised dataset per tissue (DESeq2 size factors, an expression filter
 of ≥10 normalised reads in ≥50% of participants, variance-stabilising
 transformation; see **Data**), after a per-tissue sample QC:
@@ -601,17 +599,65 @@ transformation; see **Data**), after a per-tissue sample QC:
   normalisation of retained samples; the raw-count files keep all samples with
   a `qc_exclude` flag.
 
-- **`5a_liver_rnaseq.R`** — differential expression (DESeq2, apeglm-shrunken
-  fold changes <sup>[19, 23]</sup>) between high and modest/low 1-year %FFMI
-  loss, genome-wide and for a pre-specified liver gene set, with sensitivity
-  and batch checks; then correlates the DE genes with the top-15 species
-  (`perc_change_ffmi_v4`/`all` model) and the species-linked genes with the
-  serum metabolome.
-- **`5b_vadipose_rnaseq.R`** — the same analysis in visceral adipose tissue,
-  with a visceral-adipose gene set.
-- **`5c_liver_rnaseq_livercohort.R`** — `5a` repeated in the liver subcohort
-  (`0d`), with the top-15 species kept from the full-cohort model. Outputs
-  carry a `_livercohort` suffix.
+### Differential expression (all tissues)
+
+Each tissue script (`1_liver/1_liver_deseq2.R`, `2_vadipose/1_vadipose_deseq2.R`,
+`3_scadipose/1_scadipose_deseq2.R`, `4_jejunum/1_jejunum_deseq2.R`) fits
+DESeq2 <sup>[19]</sup> on the raw counts of QC-retained samples:
+
+- **Contrast:** high vs. modest/low 1-year %FFMI loss (see *FFMI trajectory
+  groups*).
+- **Main model:** `~ sex + age + sequencing batch + %TWL + FFMI group` (age
+  and %TWL z-scored; batch only for tissues with more than one known batch).
+  **Sensitivity model:** additionally adjusted for baseline FMI. Both models
+  use the same complete-case samples.
+- **Filtering and testing:** genes with ≥10 normalised reads in ≥50% of
+  samples; Wald test, Benjamini–Hochberg FDR across all tested genes. A
+  likelihood-ratio test (full vs. model without batch) is run as a batch
+  diagnostic.
+- **Targeted DE** (liver, visceral and subcutaneous adipose): a tissue-specific
+  gene set defined a priori; DESeq2 is still fitted on all genes, with FDR
+  applied within the gene set.
+- **Fold changes:** apeglm-shrunken log2 fold changes <sup>[19, 23]</sup>;
+  p-values and FDR come from the unshrunk Wald test.
+- **Correlations:** Spearman correlations of DE (and targeted) genes,
+  using (batch-corrected) VST expression, against the baseline abundance of
+  the ML top-15 species (log10, species-specific half-minimum pseudocount)
+  and against the serum metabolome, with FDR within each correlation block.
+
+> **LFC shrinkage and Cook's outlier replacement.** When at least seven
+> samples share an identical design-matrix row, `DESeq()` replaces
+> single-sample Cook's-distance outliers before refitting dispersions and
+> Wald tests, but `lfcShrink(type = "apeglm")` evaluates the original counts
+> in `counts(dds)` while reusing those refitted estimates. This was reported
+> as DESeq2 GitHub issue #136 <sup>[24]</sup>, which the maintainer closed as
+> documented behaviour; a detailed (non-peer-reviewed) report is available on
+> Zenodo <sup>[25]</sup>. To keep the shrunken fold changes on the same count
+> matrix as the dispersions and Wald p-values, the DE scripts pass the
+> replaced counts (`counts(dds, replaced = TRUE)`) to `lfcShrink()` whenever
+> a `replaceCounts` assay is present. Wald statistics, p-values and the GSEA
+> ranking (below) are not affected by shrinkage.
+
+### Liver: mitochondrial genes and pathway enrichment (`1_liver/`)
+
+- **`2_liver_mito_deseq2.R`** — exploratory DE restricted to MitoCarta3.0
+  genes <sup>[26]</sup>, in the main and FMI-adjusted models.
+- **`3_liver_gsea.R`** — preranked GSEA <sup>[27, 28]</sup> (`fgsea`,
+  multilevel) on the DESeq2 Wald statistic, using MSigDB Hallmark
+  <sup>[29]</sup> and Reactome <sup>[30]</sup> gene sets (via `msigdbr`) and
+  MitoPathways3.0 <sup>[26]</sup> (gene set size 10–500); main and
+  FMI-adjusted models are compared.
+- **`4_liver_gsea_mito.R`** — focuses on oxidative phosphorylation and
+  lipid-metabolism pathways (MitoPathways hierarchy plus the matching
+  Hallmark/Reactome sets): NES plots, enrichment curves and leading-edge
+  genes, and writes the selected genes' expression for downstream use.
+- **`5_liver_gsea_metab_mb.R`** — exploratory Spearman correlations of the
+  MitoPathways leading-edge genes (batch-corrected VST) with the serum
+  metabolome; metabolites with at least one FDR-significant gene association
+  are then compared between FFMI loss groups (Wilcoxon, BH-FDR) and
+  correlated with baseline gut microbial species (prevalence ≥20% and mean
+  relative abundance ≥0.01% across the baseline cohort; log10 with
+  species-specific half-minimum pseudocount).
 
 Steps with no significant results are skipped with a message rather than
 stopping the script.
@@ -620,34 +666,34 @@ stopping the script.
 
 ## Dependencies
 
-The environment is managed with **pixi** (`pixi.toml`, `pixi.lock`), and defines
-pixi tasks for every script plus grouped tasks (`datacleaning`, `mb`, `ml`,
-`mb-correlations`, `all`) that chain the steps within each stage — run e.g.
-`pixi run ml` or `pixi run datacleaning-clinical`; see `pixi.toml` for the
-full list. `liver-rnaseq` (`5a`) is defined but excluded from
-`all`, since that script is still in progress; `0d`, `1b`, `5b` and `5c` have no
-pixi task yet and are run directly (e.g. `Rscript scripts/5b_vadipose_rnaseq.R`). R
-packages loaded across the scripts include: `tidyverse`, `phyloseq`, `vegan`,
-`tableone`, `gt`, `ggpubr`, `patchwork`, `ggthemes`, `ggsci`, `ggrepel`,
-`ape`, `grid`, `MetBrewer`, `lmerTest`, `broom` / `broom.mixed`,
-`ComplexHeatmap` / `circlize`, and (`5a`–`5c`) `annotables`, `apeglm` and `DESeq2`
-(the latter via `0c`; `0c` also uses `matrixStats`, installed as a DESeq2
-dependency, and `ggrepel`). The ML pipeline (`3b`) additionally uses Python:
+The environment is managed with **pixi** (`pixi.toml`, `pixi.lock`), which
+defines a task for every tracked script plus grouped tasks (`datacleaning`,
+`mb`, `ml`, `rnaseq`, `all`) that chain the steps within each stage — run e.g.
+`pixi run rnaseq` or `pixi run datacleaning-clinical`; see `pixi.toml` for the
+full list. `all` runs the full pipeline except `ml-run` (submit the XGBeast job
+separately, then run `ml-process`). Two helper tasks run automatically where
+needed: `install-bioc` (`scripts/assets/install_bioc_packages.R`) installs the
+Bioconductor packages pixi cannot provide (`org.Hs.eg.db`, `GSVA`) via
+BiocManager, and `download-mitocarta` downloads the MitoCarta3.0 files to
+`data/raw_data/MitoCarta/`.
+
+R packages loaded across the scripts include: `tidyverse`, `phyloseq`,
+`vegan`, `tableone`, `gt`, `ggpubr`, `patchwork`, `ggthemes`, `ggsci`,
+`ggrepel`, `ggtext`, `ape`, `grid`, `MetBrewer`, `lmerTest`, `broom` /
+`broom.mixed`, `ComplexHeatmap` / `circlize`, `readxl`, and for RNA-seq
+`DESeq2`, `apeglm`, `limma`, `fgsea`, `msigdbr` and `org.Hs.eg.db` /
+`AnnotationDbi` (gene annotation via `get_gene_annotations()` in
+`functions.R`). The ML pipeline (`3_ml/2_ml_run.sh`) additionally uses Python:
 `xgboost`, `scikit-learn`, `numpy`, `pandas`, `matplotlib`, `seaborn`, `shap`,
 `tqdm`.
-
-> **Note:** `ggrepel` and `annotables` are not currently pinned in
-> `pixi.toml` — install them separately until the manifest is updated.
-> `ComplexHeatmap`, `circlize`, `gt`, `ape`, `ggsci` and `DESeq2` *are*
-> already pinned, unlike in an earlier version of this README.
 
 Expected working-directory layout (script paths are relative to the repo root):
 
 ```
 data/raw_data/          # inputs (see Data)
-data/processed_data/    # created by 0a (clinical), 0b (omics) and 0c (RNA-seq)
+data/processed_data/    # created by the 0_datacleaning/ scripts (and the fitted liver DESeq2 object)
 results/graphs/          # figures, in per-analysis subfolders
-results/tables/          # Table 1 output; RNA-seq sample-QC table (0c)
+results/tables/          # Table 1, RNA-seq sample QC, DE and GSEA tables
 results/mlmodels/        # ML input data + XGBeast output, per outcome/subgroup (species)
 results/mlmodels_metab/  # same, for the metabolite models
 ```
@@ -734,3 +780,24 @@ before writing to them, so `results/` does not need to exist beforehand.
 23. Zhu A, Ibrahim JG, Love MI. Heavy-tailed prior distributions for sequence
     count data: removing the noise and preserving large differences.
     *Bioinformatics.* 2019;35(12):2084–2092. doi:10.1093/bioinformatics/bty895.
+24. Arnold J (@musharna). lfcShrink (apeglm and normal) uses original counts
+    for genes refit after outlier replacement. DESeq2 GitHub issue #136; 2026.
+    https://github.com/thelovelab/DESeq2/issues/136.
+25. Kamholtz B. One row, two datasets: a silent bug in DESeq2 lfcShrink — how
+    many papers are hit, by how much, and 12 high-visibility biomedical
+    studies. Zenodo; 2026 (not peer reviewed). doi:10.5281/zenodo.24589134.
+26. Rath S, Sharma R, Gupta R, et al. MitoCarta3.0: an updated mitochondrial
+    proteome now with sub-organelle localization and pathway annotations.
+    *Nucleic Acids Res.* 2021;49(D1):D1541–D1547. doi:10.1093/nar/gkaa1011.
+27. Korotkevich G, Sukhov V, Budin N, Shpak B, Artyomov MN, Sergushichev A.
+    Fast gene set enrichment analysis. *bioRxiv.* 2016 (updated 2021).
+    doi:10.1101/060012.
+28. Subramanian A, Tamayo P, Mootha VK, et al. Gene set enrichment analysis: a
+    knowledge-based approach for interpreting genome-wide expression profiles.
+    *Proc Natl Acad Sci USA.* 2005;102(43):15545–15550.
+    doi:10.1073/pnas.0506580102.
+29. Liberzon A, Birger C, Thorvaldsdóttir H, Ghandi M, Mesirov JP, Tamayo P.
+    The Molecular Signatures Database (MSigDB) hallmark gene set collection.
+    *Cell Syst.* 2015;1(6):417–425. doi:10.1016/j.cels.2015.12.004.
+30. Milacic M, Beavers D, Conley P, et al. The Reactome Pathway Knowledgebase
+    2024. *Nucleic Acids Res.* 2024;52(D1):D672–D678. doi:10.1093/nar/gkad1025.
