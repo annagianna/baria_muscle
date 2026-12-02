@@ -154,8 +154,12 @@ mito_categories <- mito_hierarchy_annot |>
   arrange(level1) |>
   pull(level1)
 
-set.seed(13) # for reproducible color assignment
-mito_cols <- setNames(sample(renoir_15, length(mito_categories), replace = FALSE), mito_categories)
+mito_cols <- c(
+  "Mitochondrial central dogma" = renoir_15[2],
+  "OXPHOS" = renoir_15[14],
+  "Metabolism" = renoir_15[8],
+  "Protein import, sorting and homeostasis" = renoir_15[6]
+)
 stopifnot(!anyNA(mito_cols), !anyDuplicated(unname(mito_cols)))
 
 #### Preranked GSEA ####
@@ -345,78 +349,40 @@ prepare_mito_plot <- function(df, hierarchy_annot, category_order) {
     mutate(pathway = factor(pathway, levels = rev(unique(pathway))))
 }
 
-### III. Combined MitoPathways dot plot ###
+### III. Combined MitoPathways bar plot ###
 plot_mito_gsea <- function(plot_df, title, nes_limits = NULL, wrap_width = 40) {
-  ggplot(plot_df, aes(NES, pathway, colour = level1)) +
-    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey60", linewidth = 0.5) +
-    geom_point(size = 3.2) +
-    scale_colour_manual(values = mito_cols, name = NULL, labels = function(x) str_wrap(x, width = 25)) +
-    scale_y_discrete(labels = function(x) str_wrap(pathway_label(x), width = wrap_width)) +
+  ggplot(plot_df, aes(NES, pathway, fill = level1)) +
+    geom_col(width = 0.6) +
+    geom_vline(xintercept = 0, colour = "grey40", linewidth = 0.4) +
+    facet_grid(
+      level1 ~ .,
+      scales = "free_y", space = "free_y",
+      labeller = labeller(level1 = label_wrap_gen(width = 25))
+    ) +
+    scale_fill_manual(values = mito_cols) +
+    scale_y_discrete(
+      labels = function(x) str_wrap(pathway_label(x), width = wrap_width),
+      expand = expansion(add = 0.7)
+    ) +
     coord_cartesian(xlim = nes_limits) +
     labs(
-      title = title, 
+      title = title,
       x = "Normalized enrichment score (NES)", y = NULL
     ) +
     theme_minimal_custom() +
     theme(
-      axis.text.y = element_text(size = 10, lineheight = 1),
-      axis.text.y.left = element_text(size = 10, lineheight = 1),
-      legend.position = "right", legend.text = element_text(size = 9, lineheight = 1),
-      legend.key.height = grid::unit(0.9, "cm"), plot.margin = margin(10, 15, 10, 10)
+      axis.text.y.left = element_text(size = 9, lineheight = 1),
+      strip.background = element_blank(),
+      strip.text.y.right = element_text(face = "bold", size = 10, angle = -90),
+      panel.spacing.y = grid::unit(1.2, "lines"),
+      legend.position = "none",
+      plot.margin = margin(12, 12, 12, 12)
     )
 }
 
 mito_plot_height <- function(plot_df, wrap_width = 40) {
   labels <- pathway_label(as.character(plot_df$pathway))
-  max(4.5, nrow(plot_df) * label_row_height(labels, wrap_width) + 2.5)
-}
-
-# Individual MitoPathways functional categories
-plot_mito_category <- function(plot_df, category, title_suffix = "", nes_limits = NULL, wrap_width = 40) {
-  category_df <- plot_df |>
-    filter(as.character(level1) == category) |>
-    mutate(pathway = fct_reorder(as.character(pathway), NES, .desc = TRUE))
-
-  ggplot(category_df, aes(NES, pathway)) +
-    geom_vline(xintercept = 0, linetype = "dashed", colour = "grey60", linewidth = 0.5) +
-    geom_point(colour = unname(mito_cols[category]), size = 3.2) +
-    scale_y_discrete(labels = function(x) str_wrap(pathway_label(x), width = wrap_width)) +
-    coord_cartesian(xlim = nes_limits) +
-    labs(
-      title = str_wrap(paste0(category, title_suffix), width = 45),
-      x = "Normalized enrichment score (NES)", y = NULL
-    ) +
-    theme_minimal_custom() +
-    theme(
-      axis.text.y = element_text(size = 10),
-      axis.text.y.left = element_text(size = 10),
-      plot.title = element_text(size = 12, face = "bold"), 
-      legend.position = "none"
-    )
-}
-
-save_mito_category_plots <- function(plot_df, model_suffix, title_suffix = "", nes_limits = NULL, wrap_width = 40) {
-  categories <- unique(as.character(plot_df$level1))
-
-  set_names(categories) |>
-    map(function(category) {
-      p <- plot_mito_category(plot_df, category, title_suffix, nes_limits, wrap_width)
-
-      category_filename <- category |>
-        str_to_lower() |>
-        str_replace_all("[^a-z0-9]+", "_") |>
-        str_remove_all("^_|_$")
-
-      category_height <- max(
-        3.5, nrow(p$data) * label_row_height(pathway_label(as.character(p$data$pathway)), wrap_width) + 2)
-
-      ggsave(
-        file.path(plot_dir, paste0("gsea_mito_", category_filename, "_", model_suffix, ".pdf")),
-        p, width = 7.5, height = category_height)
-
-      p
-
-    })
+  max(5, nrow(plot_df) * label_row_height(labels, wrap_width) + 3.5)
 }
 
 #### Run GSEA and plotting functions for each database separately ####
@@ -560,10 +526,6 @@ ggsave(file.path(plot_dir, "gsea_mito.pdf"), p_mito, width = 11, height = mito_p
 
 p_mito_fmi <- plot_mito_gsea(mito_plot_fmi, "MitoPathways GSEA (Adj. FMI)", mito_nes_limits)
 ggsave(file.path(plot_dir, "gsea_mito_fmi.pdf"), p_mito_fmi, width = 11, height = mito_plot_height(mito_plot_fmi))
-
-## Individual MitoPathways functional categories ##
-p_mito_categories <- save_mito_category_plots(mito_plot_main, model_suffix = "main", nes_limits = mito_nes_limits)
-p_mito_categories_fmi <- save_mito_category_plots(mito_plot_fmi, model_suffix = "fmi", title_suffix = " (Adj. FMI)", nes_limits = mito_nes_limits)
 
 ## MitoPathways NES correlation ##
 p_mito_cor <- plot_nes_cor(mito_compare, "MitoPathways: NES concordance")
@@ -714,3 +676,5 @@ gsea_results <- list(
   gene_de_grp = gene_de_grp
 )
 saveRDS(gsea_results, file.path(table_dir, "liver_gsea_results.RDS"))
+
+p_mito
