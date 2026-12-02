@@ -167,7 +167,15 @@ dds_grp <- DESeq(dds_grp)
 resultsNames(dds_grp)
 
 res_grp <- results(dds_grp, name = "ffmi_group_high_vs_modest_low", alpha = 0.05)
-res_grp_shr <- lfcShrink(dds_grp, coef = "ffmi_group_high_vs_modest_low", type = "apeglm", res = res_grp) # apeglm shrunken results; padj unchanged
+
+# Use Cook's distance-replaced counts for LFC shrinkage
+dds_grp_shr <- dds_grp
+
+if ("replaceCounts" %in% assayNames(dds_grp_shr)) {
+  counts(dds_grp_shr) <- counts(dds_grp, replaced = TRUE)
+}
+
+res_grp_shr <- lfcShrink(dds_grp_shr, coef = "ffmi_group_high_vs_modest_low", type = "apeglm", res = res_grp)
 
 # DE results (BH across all tested genes)
 de_grp <- as.data.frame(res_grp) |>
