@@ -357,7 +357,15 @@ plot_mito_gsea <- function(plot_df, title, nes_limits = NULL, wrap_width = 40) {
     facet_grid(
       level1 ~ .,
       scales = "free_y", space = "free_y",
-      labeller = labeller(level1 = label_wrap_gen(width = 25))
+      axes = "all_x", axis.labels = "all_x",
+      labeller = labeller(
+        level1 = c(
+          "Mitochondrial central dogma" = "Central dogma",
+          "OXPHOS" = "OXPHOS",
+          "Metabolism" = "Metabolism",
+          "Protein import, sorting and homeostasis" = "Protein\nhomeostasis"
+        )
+      )
     ) +
     scale_fill_manual(values = mito_cols) +
     scale_y_discrete(
@@ -373,17 +381,15 @@ plot_mito_gsea <- function(plot_df, title, nes_limits = NULL, wrap_width = 40) {
     theme(
       axis.text.y.left = element_text(size = 9, lineheight = 1),
       strip.background = element_blank(),
-      strip.text.y.right = element_text(face = "bold", size = 10, angle = -90),
-      panel.spacing.y = grid::unit(1.2, "lines"),
+      strip.text.y.right = element_text(face = "bold", size = 9, angle = 0, hjust = 0),
+      panel.spacing.y = grid::unit(0.7, "lines"),
       legend.position = "none",
       plot.margin = margin(12, 12, 12, 12)
     )
 }
 
-mito_plot_height <- function(plot_df, wrap_width = 40) {
-  labels <- pathway_label(as.character(plot_df$pathway))
-  max(5, nrow(plot_df) * label_row_height(labels, wrap_width) + 3.5)
-}
+# Dynamic plot height
+mito_plot_height <- function(plot_df) { max(5, nrow(plot_df) * 0.35 + 3)}
 
 #### Run GSEA and plotting functions for each database separately ####
 #### Hallmark GSEA ####
@@ -676,5 +682,3 @@ gsea_results <- list(
   gene_de_grp = gene_de_grp
 )
 saveRDS(gsea_results, file.path(table_dir, "liver_gsea_results.RDS"))
-
-p_mito
