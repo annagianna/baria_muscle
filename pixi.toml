@@ -18,9 +18,6 @@ composition = "Rscript scripts/2c_mb_composition_ffmi_1y.R"
 ml-prep = "Rscript scripts/3a_ml_prep.R"
 ml-run = "bash scripts/3b_ml_run.sh"
 ml-process = "Rscript scripts/3c_ml_process.R"
-humann = "Rscript scripts/4a_humann_pathways.R"
-mb-metabolome = "Rscript scripts/4b_mb_metabolome_correlations.R"
-mb-diet = "Rscript scripts/4c_mb_diet_correlations.R"
 datacleaning-liver-subset = "Rscript scripts/0d_datacleaning_liver_subset.R"
 table-liverhistology = "Rscript scripts/1b_liverhistology_table.R"
 liver-de = { cmd = "Rscript scripts/5a1_liver_deseq2.R", depends-on = ["install-bioc"] }
@@ -42,16 +39,12 @@ description = "Baseline microbiome descriptive analyses (alpha diversity, beta d
 depends-on = ["ml-prep", "ml-run", "ml-process"]
 description = "ML pipeline: prep XGBeast input data, submit model-fitting job, process results (includes ROC AUC violin plots)."
 
-[tasks.mb-correlations]
-depends-on = ["humann", "mb-metabolome", "mb-diet"]
-description = "Top-15 species correlations against HUMAnN pathways, metabolome, and diet macronutrients."
-
 [tasks.rnaseq]
 depends-on = ["liver-de", "liver-mito-de", "liver-gsea", "vadipose-de", "scadipose-de", "jejunum-de"]
 description = "RNA-seq DE high vs modest/low %FFMI loss at 1y (liver, visceral and subcutaneous adipose, jejunum) and liver GSEA."
 
 [tasks.all]
-depends-on = ["datacleaning", "table1", "table-liverhistology", "mb", "ml-prep", "ml-process", "mb-correlations", "rnaseq"]
+depends-on = ["datacleaning", "table1", "table-liverhistology", "mb", "ml-prep", "ml-process", "rnaseq"]
 description = "Full pipeline except ml-run (submit the XGBeast job separately, then run ml-process)."
 
 [dependencies]
