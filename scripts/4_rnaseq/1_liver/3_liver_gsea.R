@@ -683,5 +683,3 @@ gsea_results <- list(
   gene_de_grp = gene_de_grp
 )
 saveRDS(gsea_results, file.path(table_dir, "liver_gsea_results.RDS"))
-
-p_mito
