@@ -526,7 +526,7 @@ plot_cor_scatter <- function(df, xlab, point_size = 1) {
     geom_point(alpha = 0.5, size = point_size, colour = renoir_15[14]) +
     geom_smooth(
       method = "lm", se = FALSE,
-      colour = renoir_15[6], linewidth = 0.7
+      colour = renoir_15[11], linewidth = 1
     ) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
     labs(
