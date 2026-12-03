@@ -570,7 +570,7 @@ for (gene_id in genes_keep) {
     sig_gene$feature
   )
 
-  p <- plot_cor_scatter(df, "VST-normalized expression") +
+  p <- plot_cor_scatter(df, "Batch-corrected VST expression") +
     geom_text(
       data = ann, aes(label = label),
       x = -Inf, y = Inf, hjust = -0.05, vjust = 1.3,
@@ -611,11 +611,11 @@ for (i in seq_len(nrow(cor_LE_metab_mito_sig))) {
 
   p <- plot_cor_scatter(
     df,
-    xlab = paste0(stats$gene_label, " (VST-normalized expression)"),
+    xlab = paste0(stats$gene_label, " (Batch-corrected VST expression)"),
     point_size = 1.5
   ) +
     annotate(
-      "text", x = -Inf, y = Inf,
+      "text", x = Inf, y = Inf,
       label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
       hjust = -0.05, vjust = 1.3, size = 3.5
     ) +
@@ -636,8 +636,6 @@ for (i in seq_len(nrow(cor_LE_metab_mito_sig))) {
   )
 }
 
-#### FFMI loss groups ####
-# Groups defined by percentage FFMI loss at 1 year
 #### FFMI loss groups ####
 # Groups defined by percentage FFMI loss at 1 year
 group_data <- coldata_grp |>
@@ -663,6 +661,9 @@ make_group_labels <- function(df) {
     "high" = paste0("High\n(n = ", group_n[["high"]], ")")
   )
 }
+
+# Labels for individual boxplots
+individual_group_labels <- c("high" = "High", "modest/low" = "Modest/low")
 
 #### Shared group comparison function ####
 # Exploratory Wilcoxon rank-sum tests
@@ -894,7 +895,7 @@ for (metab_id in metab_order) {
 
   p <- plot_group_boxplot(
     metab_group_long |> filter(feature == metab_id),
-    labels = group_labels,
+    labels = individual_group_labels,
     ylab = "Metabolite level (z-scored log10)",
     point_size = 1.1
   ) +
@@ -954,7 +955,7 @@ plot_gene_panel <- function(gene_ids, title, filename, ncol_used = 4) {
     gene_group_long |> filter(feature %in% gene_ids),
     labels = gene_group_labels,
     facet_labels = gene_facet_labels,
-    ylab = "VST-normalized expression",
+    ylab = "Batch-corrected VST expression",
     title = title,
     ncol_used = ncol_used,
     cols = gene_group_cols,
@@ -1127,7 +1128,6 @@ saveRDS(cor_species_metab, file.path(species_table_dir, "LE_metabolite_species_c
 
 cor_species_metab_sig <- cor_species_metab |>
   filter(sig)
-saveRDS(cor_species_metab_sig, file.path(species_table_dir, "LE_metabolite_species_correlations_sig.RDS"))
 
 #### Summary of species-metabolite associations ####
 cor_species_metab_summary <- cor_species_metab |>
@@ -1157,6 +1157,7 @@ species_labels <- species_labels |>
 cor_species_metab_sig <- cor_species_metab_sig |>
   select(-species_label) |>
   left_join(species_sig_annot, by = "species")
+saveRDS(cor_species_metab_sig, file.path(species_table_dir, "LE_metabolite_species_correlations_sig.RDS"))
 
 species_sig_summary <- cor_species_metab_sig |>
   group_by(species, species_label) |>
@@ -1309,7 +1310,7 @@ for (i in seq_len(nrow(cor_species_metab_sig))) {
     point_size = 1.5
   ) +
     annotate(
-      "text", x = -Inf, y = Inf,
+      "text", x = Inf, y = Inf,
       label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
       hjust = -0.05, vjust = 1.3, size = 3.5
     ) +
@@ -1403,7 +1404,7 @@ if (length(species_sig) > 0) {
 
     p <- plot_group_boxplot(
       species_group_long |> filter(feature == species_id),
-      labels = species_group_labels,
+      labels = individual_group_labels,
       ylab = "Log10 relative abundance",
       point_size = 1.1
     ) +
@@ -1560,7 +1561,7 @@ gene_cor_panel_data <- make_cor_panel_data(
 
 p_gene_cor_all <- plot_all_correlations(
   gene_cor_panel_data,
-  xlab = "VST-normalized expression",
+  xlab = "Batch-corrected VST expression",
   ncol_used = 5
 )
 ggsave(
@@ -1585,7 +1586,7 @@ gene_cor_compact_data <- make_cor_panel_data(
 
 p_gene_cor_compact <- plot_all_correlations(
   gene_cor_compact_data,
-  xlab = "VST-normalized expression",
+  xlab = "Batch-corrected VST expression",
   ncol_used = 4
 )
 ggsave(
