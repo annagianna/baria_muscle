@@ -1006,30 +1006,14 @@ species_v0 <- species_mat |>
   relocate(id)
 
 #### Species annotations ####
-species_annot <- as(tax_table(baria_mb_v0), "matrix") |>
+species_labels <- as(tax_table(baria_mb_v0), "matrix") |>
   as.data.frame() |>
   rownames_to_column("species") |>
   as_tibble() |>
   transmute(
     species,
-    species_label = Tax
-  ) |>
-  mutate(
-    species_label = if_else(
-      is.na(species_label) | species_label == "",
-      species,
-      species_label
-    )
-  ) |>
-  add_count(species_label, name = "n_label") |>
-  mutate(
-    species_label = if_else(
-      n_label > 1,
-      paste0(species_label, " (", species, ")"),
-      species_label
-    )
-  ) |>
-  select(-n_label)
+    species_label = .env$species_label(species)
+  )
 
 #### Species filtering ####
 # MetaPhlAn relative abundances expressed as percentages
@@ -1039,7 +1023,7 @@ species_qc <- tibble(
   prevalence = colMeans(species_mat > 0),
   mean_abundance = colMeans(species_mat)
 ) |>
-  left_join(species_annot, by = "species")
+  left_join(species_labels, by = "species")
 
 # Prevalence >=20% and mean relative abundance >=0.01%
 species_keep <- species_qc |>
@@ -1213,8 +1197,8 @@ if (length(species_sig) > 0) {
     c(renoir_15[14], "white", renoir_15[6])
   )
 
-  species_labels <- species_annot$species_label[match(
-    colnames(rho_species_mat), species_annot$species
+  species_labels <- species_labels$species_label[match(
+    colnames(rho_species_mat), species_labels$species
   )]
 
   ht_species <- plot_cor_heatmap(
@@ -1339,7 +1323,7 @@ if (length(species_sig) > 0) {
       names_to = "feature", values_to = "level"
     ) |>
     left_join(
-      species_annot |> rename(feature = species),
+      species_labels |> rename(feature = species),
       by = "feature"
     )
 
@@ -1349,7 +1333,7 @@ if (length(species_sig) > 0) {
   # BH correction across species with significant metabolite associations
   species_group_results <- compare_groups(species_group_long) |>
     rename(species = feature) |>
-    left_join(species_annot, by = "species")
+    left_join(species_labels, by = "species")
   saveRDS(species_group_results, file.path(species_table_dir, "LE_associated_species_FFMI_group.RDS"))
 
   #### Prepare species boxplots ####
