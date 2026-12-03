@@ -355,7 +355,7 @@ lgd_sig <- Legend(
 )
 
 #### Shared correlation heatmap function ####
-plot_cor_heatmap <- function(rho, fdr, column_labels, title, col_fun, top_anno = NULL) {
+plot_cor_heatmap <- function(rho, fdr, column_labels, title, col_fun, top_anno = NULL, italic_columns = TRUE) {
 
   fdr <- fdr[rownames(rho), colnames(rho), drop = FALSE]
 
@@ -387,7 +387,7 @@ plot_cor_heatmap <- function(rho, fdr, column_labels, title, col_fun, top_anno =
     },
     column_labels = column_labels,
     row_labels = metab_labels,
-    column_names_gp = gpar(fontsize = 9, fontface = "italic"),
+    column_names_gp = gpar(fontsize = 9, fontface = if (italic_columns) "italic" else "plain"), # species labels italicised
     column_names_rot = 45,
     row_names_gp = gpar(fontsize = 9),
     row_names_side = "left",
@@ -1142,6 +1142,20 @@ cor_species_metab_summary <- cor_species_metab |>
 species_sig <- unique(cor_species_metab_sig$species)
 metabs_species_sig <- unique(cor_species_metab_sig$feature)
 
+# Specify display labels among significant species only
+species_sig_annot <- tibble(
+  species = species_sig,
+  species_label = species_label(species_sig)
+)
+
+# Update display labels
+species_labels <- species_labels |>
+  dplyr::rows_update(species_sig_annot, by = "species")
+
+cor_species_metab_sig <- cor_species_metab_sig |>
+  select(-species_label) |>
+  left_join(species_sig_annot, by = "species")
+
 species_sig_summary <- cor_species_metab_sig |>
   group_by(species, species_label) |>
   summarize(
@@ -1197,19 +1211,19 @@ if (length(species_sig) > 0) {
     c(renoir_15[14], "white", renoir_15[6])
   )
 
-  species_labels <- species_labels$species_label[match(
+  species_heatmap_labels <- species_labels$species_label[match(
     colnames(rho_species_mat), species_labels$species
   )]
 
   ht_species <- plot_cor_heatmap(
     rho_species_mat, fdr_species_mat,
-    column_labels = species_labels,
+    column_labels = species_heatmap_labels,
     title = "LE-associated metabolites x gut microbial species",
     col_fun = col_fun_species
   )
+
   save_cor_heatmap(
-    ht_species,
-    file.path(species_plot_dir, "LE_metabolite_species_heatmap.pdf"),
+    ht_species, file.path(species_plot_dir, "LE_metabolite_species_heatmap.pdf"),
     width = 11, height = 7
   )
 }
@@ -1289,7 +1303,7 @@ for (i in seq_len(nrow(cor_species_metab_sig))) {
 
   p <- plot_cor_scatter(
     df,
-    xlab = paste0(str_wrap(stats$species_label, 35), "\n(log10 relative abundance)"),
+    xlab = "Log10 relative abundance",
     point_size = 1.5
   ) +
     annotate(
@@ -1297,7 +1311,12 @@ for (i in seq_len(nrow(cor_species_metab_sig))) {
       label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
       hjust = -0.05, vjust = 1.3, size = 3.5
     ) +
-    labs(title = str_wrap(stats$metabolite_name, 35))
+    labs(
+      title = stats$species_label,
+      subtitle = paste0("~ ", str_wrap(stats$metabolite_name, 35))
+    ) +
+    theme(plot.title = element_text(face = "italic"), plot.subtitle = element_text(hjust = 0.5))
+
   ggsave(
     file.path(
       species_scatter_individual_dir,
@@ -1573,31 +1592,6 @@ ggsave(
   width = 14,
   height = 3.5 * ceiling(nrow(gene_cor_compact_sig) / 4)
 )
-
-#### Combined species-metabolite correlation panel ####
-species_cor_panel_data <- make_cor_panel_data(
-  cor_species_metab_sig |>
-    arrange(species_label, padj),
-  x_df = species_matched,
-  y_df = metab_species_matched,
-  id_col = "species",
-  label_col = "species_label"
-)
-
-p_species_cor_all <- plot_all_correlations(
-  species_cor_panel_data,
-  xlab = "Log10 relative abundance",
-  ncol_used = 4
-)
-ggsave(
-  file.path(species_scatter_dir, "LE_metabolite_species_scatter_all.pdf"),
-  p_species_cor_all,
-  width = 14,
-  height = 3.5 * ceiling(nrow(cor_species_metab_sig) / 4)
-)
-
-p_species_cor_all
-
 
 
 # checks
