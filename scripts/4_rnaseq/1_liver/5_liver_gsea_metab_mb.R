@@ -638,6 +638,8 @@ for (i in seq_len(nrow(cor_LE_metab_mito_sig))) {
 
 #### FFMI loss groups ####
 # Groups defined by percentage FFMI loss at 1 year
+#### FFMI loss groups ####
+# Groups defined by percentage FFMI loss at 1 year
 group_data <- coldata_grp |>
   transmute(
     id = as.character(id),
@@ -645,7 +647,7 @@ group_data <- coldata_grp |>
   ) |>
   mutate(
     ffmi_group = str_replace_all(ffmi_group, fixed("modest_low"), "modest/low"),
-    ffmi_group = factor(ffmi_group, levels = c("modest/low", "high"))
+    ffmi_group = factor(ffmi_group, levels = c("high", "modest/low"))
   ) |>
   filter(!is.na(ffmi_group))
 
@@ -1237,7 +1239,7 @@ for (species_id in species_sig) {
     arrange(padj)
 
   sig_metabs <- sig_species$feature
-  species_label <- unique(sig_species$species_label)
+  species_name <- unique(sig_species$species_label)
   ncol_used <- min(4, length(sig_metabs))
   nrow_used <- ceiling(length(sig_metabs) / ncol_used)
 
@@ -1272,7 +1274,7 @@ for (species_id in species_sig) {
       ~ feature, scales = "free_y", ncol = ncol_used,
       labeller = as_labeller(facet_labels)
     ) +
-    labs(title = species_label) +
+    labs(title = species_name) +
     theme(
       strip.text = element_text(size = 9),
       plot.title = element_text(face = "italic")
@@ -1280,7 +1282,7 @@ for (species_id in species_sig) {
   ggsave(
     file.path(
       species_scatter_dir,
-      paste0("scatter_", file_stub(species_label), "_", file_stub(species_id), ".pdf")
+      paste0("scatter_", file_stub(species_name), "_", file_stub(species_id), ".pdf")
     ),
     p, width = 3.2 * ncol_used + 0.5, height = 3.2 * nrow_used + 0.6
   )
@@ -1616,4 +1618,3 @@ p_metab_species
 p_species_group
 
 p_gene_cor_compact
-p_species_cor_all
