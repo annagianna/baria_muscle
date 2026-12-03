@@ -573,7 +573,7 @@ for (gene_id in genes_keep) {
   p <- plot_cor_scatter(df, "Batch-corrected VST expression") +
     geom_text(
       data = ann, aes(label = label),
-      x = -Inf, y = Inf, hjust = -0.05, vjust = 1.3,
+      x = Inf, y = Inf, hjust = 1.05, vjust = 1.3,
       inherit.aes = FALSE, size = 2.5
     ) +
     facet_wrap(
@@ -617,7 +617,7 @@ for (i in seq_len(nrow(cor_LE_metab_mito_sig))) {
     annotate(
       "text", x = Inf, y = Inf,
       label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
-      hjust = -0.05, vjust = 1.3, size = 3.5
+      hjust = 1.05, vjust = 1.3, size = 3.5
     ) +
     labs(
       title = str_wrap(stats$metabolite_name, 35),
@@ -1268,7 +1268,7 @@ for (species_id in species_sig) {
   p <- plot_cor_scatter(df, "Log10 relative abundance") +
     geom_text(
       data = ann, aes(label = label),
-      x = -Inf, y = Inf, hjust = -0.05, vjust = 1.3,
+      x = Inf, y = Inf, hjust = 1.05, vjust = 1.3,
       inherit.aes = FALSE, size = 2.8
     ) +
     facet_wrap(
@@ -1312,7 +1312,7 @@ for (i in seq_len(nrow(cor_species_metab_sig))) {
     annotate(
       "text", x = Inf, y = Inf,
       label = sprintf("rho = %.2f\n%s", stats$rho, format_fdr(stats$padj)),
-      hjust = -0.05, vjust = 1.3, size = 3.5
+      hjust = 1.05, vjust = 1.3, size = 3.5
     ) +
     labs(
       title = stats$species_label,
@@ -1534,8 +1534,8 @@ plot_all_correlations <- function(df, xlab, ncol_used = 4) {
     geom_text(
       data = facet_info,
       aes(label = label),
-      x = -Inf, y = Inf,
-      hjust = -0.05, vjust = 1.3,
+      x = Inf, y = Inf,
+      hjust = 1.05, vjust = 1.3,
       inherit.aes = FALSE, size = 2.8
     ) +
     facet_wrap(
