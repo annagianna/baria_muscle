@@ -523,10 +523,10 @@ if (length(genes_keep) > 0) {
 #### Shared scatterplot function ####
 plot_cor_scatter <- function(df, xlab, point_size = 1) {
   ggplot(df, aes(value_x, level)) +
-    geom_point(alpha = 0.5, size = point_size, colour = renoir_15[14]) +
+    geom_point(alpha = 0.5, size = point_size, colour = renoir_15[6]) +
     geom_smooth(
       method = "lm", se = FALSE,
-      colour = renoir_15[11], linewidth = 1
+      colour = renoir_15[3], linewidth = 1
     ) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.15))) +
     labs(
