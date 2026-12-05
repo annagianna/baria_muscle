@@ -10,12 +10,6 @@ library(readxl)
 library(ggtext)
 source("scripts/assets/functions.R")
 
-# Avoid masking dplyr verbs
-select <- dplyr::select
-rename <- dplyr::rename
-count <- dplyr::count
-filter <- dplyr::filter
-
 # Output directories
 plot_dir <- "results/graphs/RNAseq/liver/gsea"
 table_dir <- "results/tables/RNAseq/liver/gsea"
@@ -41,7 +35,7 @@ mitocarta_file <- "data/raw_data/MitoCarta/Human.MitoCarta3.0.xls" # MitoCarta g
 make_ranks <- function(df) {
   df <- df |>
     mutate(ensgene = str_remove(ensembl_gene_id, "\\.\\d+$")) |>
-    filter(is.finite(stat)) |>
+    dplyr::filter(is.finite(stat)) |>
     arrange(desc(abs(stat))) |>
     distinct(ensgene, .keep_all = TRUE)
 
@@ -61,7 +55,7 @@ reactome <- msigdbr(db_species = "HS", species = "Homo sapiens", collection = "C
 
 make_gene_sets <- function(df) {
   df <- df |>
-    filter(!is.na(ensembl_gene), ensembl_gene != "") |>
+    dplyr::filter(!is.na(ensembl_gene), ensembl_gene != "") |>
     distinct(gs_name, ensembl_gene)
 
   split(df$ensembl_gene, df$gs_name)
@@ -82,11 +76,11 @@ mito_symbols <- setNames(
 
 # Map gene symbols to Ensembl IDs
 symbol_map <- get_gene_annotations() |>
-  select(symbol, ensgene) |>
-  filter(!is.na(symbol), symbol != "", !is.na(ensgene), ensgene != "") |>
+  dplyr::select(symbol, ensgene) |>
+  dplyr::filter(!is.na(symbol), symbol != "", !is.na(ensgene), ensgene != "") |>
   distinct() |>
   group_by(symbol) |>
-  filter(n() == 1) |>
+  dplyr::filter(n() == 1) |>
   ungroup()
 
 mito_sets <- lapply(mito_symbols, function(genes) {
@@ -111,20 +105,20 @@ stopifnot(length(mito_genes) == 1136)
 
 # Gene-level functional annotations
 mito_annotations <- mitocarta |>
-  rename(
+  dplyr::rename(
     symbol = Symbol, 
     mito_localization = MitoCarta3.0_SubMitoLocalization,
     mito_function = MitoCarta3.0_MitoPathways
   ) |>
-  select(symbol, mito_localization, mito_function) |>
-  filter(!is.na(symbol), symbol != "") |>
+  dplyr::select(symbol, mito_localization, mito_function) |>
+  dplyr::filter(!is.na(symbol), symbol != "") |>
   distinct()
 stopifnot(!anyDuplicated(mito_annotations$symbol))
 
 #### MitoPathways3.0 hierarchy ####
 mito_hierarchy <- read_excel(mitocarta_file, sheet = "C MitoPathways", col_types = "text", na = c("", "NA")) |>
-  select(pathway = MitoPathway, hierarchy = `MitoPathways Hierarchy`, genes = Genes) |>
-  filter(!is.na(pathway), !is.na(hierarchy)) |>
+  dplyr::select(pathway = MitoPathway, hierarchy = `MitoPathways Hierarchy`, genes = Genes) |>
+  dplyr::filter(!is.na(pathway), !is.na(hierarchy)) |>
   separate_wider_delim( # split by delimiter
     hierarchy, 
     delim = " > ", 
@@ -140,7 +134,7 @@ mito_hierarchy <- read_excel(mitocarta_file, sheet = "C MitoPathways", col_types
   )
 
 all_mito_pathways <- all_pathways |>
-  filter(collection == "MitoCarta")
+  dplyr::filter(collection == "MitoCarta")
 
 stopifnot(all(all_mito_pathways$pathway %in% mito_hierarchy$pathway_gmx), !anyDuplicated(mito_hierarchy$pathway_gmx))
 
@@ -149,7 +143,7 @@ mito_hierarchy_annot <- mito_hierarchy |>
 
 # MitoPathways hierarchy colours
 mito_categories <- mito_hierarchy_annot |>
-  filter(!is.na(level1)) |>
+  dplyr::filter(!is.na(level1)) |>
   distinct(level1) |>
   arrange(level1) |>
   pull(level1)
@@ -186,10 +180,10 @@ run_gsea <- function(sets, collection, ranks) {
 #### Model comparison function ####
 compare_gsea <- function(gsea_main, gsea_fmi) {
   gsea_main |>
-    select(collection, pathway, size, NES, pval, padj, leadingEdge) |>
+    dplyr::select(collection, pathway, size, NES, pval, padj, leadingEdge) |>
     full_join(
       gsea_fmi |>
-        select(
+        dplyr::select(
           collection, pathway, 
           size_fmi = size, NES_fmi = NES, pval_fmi = pval,
           padj_fmi = padj, leadingEdge_fmi = leadingEdge),
@@ -250,10 +244,10 @@ label_row_height <- function(labels, wrap_width = 50) {
 plot_gsea <- function(df, title, top_n = Inf, highlight_pathways = character()) {
 
   plot_df <- df |>
-    filter(padj < 0.05, is.finite(NES)) |>
+    dplyr::filter(padj < 0.05, is.finite(NES)) |>
     group_by(direction) |>
     arrange(padj, pathway, .by_group = TRUE) |>
-    filter(row_number() <= top_n | pathway %in% highlight_pathways) |>
+    dplyr::filter(row_number() <= top_n | pathway %in% highlight_pathways) |>
     ungroup() |>
     mutate(pathway = fct_reorder(pathway, NES))
 
@@ -285,7 +279,7 @@ plot_gsea <- function(df, title, top_n = Inf, highlight_pathways = character()) 
 get_nes_cor <- function(df) {
 
   plot_df <- df |>
-    filter(is.finite(NES), is.finite(NES_fmi))
+    dplyr::filter(is.finite(NES), is.finite(NES_fmi))
 
   if (nrow(plot_df) < 3 || n_distinct(plot_df$NES) < 2 || n_distinct(plot_df$NES_fmi) < 2) {
     return(tibble(n_pathways = nrow(plot_df), rho = NA_real_, p_nominal = NA_real_))
@@ -298,7 +292,7 @@ get_nes_cor <- function(df) {
 
 plot_nes_cor <- function(df, title) {
   plot_df <- df |>
-    filter(is.finite(NES), is.finite(NES_fmi))
+    dplyr::filter(is.finite(NES), is.finite(NES_fmi))
 
   cor_res <- get_nes_cor(plot_df)
 
@@ -338,7 +332,7 @@ plot_nes_cor <- function(df, title) {
 # Prep significant MitoPathways for plotting
 prepare_mito_plot <- function(df, hierarchy_annot, category_order) {
   plot_df <- df |>
-    filter(padj < 0.05, is.finite(NES)) |>
+    dplyr::filter(padj < 0.05, is.finite(NES)) |>
     left_join(hierarchy_annot, by = "pathway")
 
   stopifnot(!anyNA(plot_df$level1), all(plot_df$level1 %in% category_order))
@@ -415,7 +409,7 @@ hallmark_compare |>
   write_csv(file.path(table_dir, "liver_gsea_hallmark_compare.csv"))
 
 hallmark_robust <- hallmark_compare |>
-  filter(sig_main, sig_fmi, same_direction)
+  dplyr::filter(sig_main, sig_fmi, same_direction)
 
 hallmark_robust |>
   mutate(across(c(leadingEdge, leadingEdge_fmi), ~ map_chr(.x, ~ paste(.x, collapse = ";")))) |>
@@ -423,7 +417,7 @@ hallmark_robust |>
 
 ## Hallmark OXPHOS and FAO highlighting ##
 hallmark_oxphos_fao <- hallmark_robust |>
-  filter(str_detect(pathway, "OXIDATIVE_PHOSPHORYLATION|FATTY_ACID_METABOLISM")) |>
+  dplyr::filter(str_detect(pathway, "OXIDATIVE_PHOSPHORYLATION|FATTY_ACID_METABOLISM")) |>
   mutate(
     process = case_when(
       str_detect(pathway, "OXIDATIVE_PHOSPHORYLATION") ~ "OXPHOS",
@@ -459,7 +453,7 @@ reactome_compare |>
   write_csv(file.path(table_dir, "liver_gsea_reactome_compare.csv"))
 
 reactome_robust <- reactome_compare |>
-  filter(sig_main, sig_fmi, same_direction)
+  dplyr::filter(sig_main, sig_fmi, same_direction)
 
 reactome_robust |>
   mutate(across(c(leadingEdge, leadingEdge_fmi), ~ map_chr(.x, ~ paste(.x, collapse = ";")))) |>
@@ -471,7 +465,7 @@ reactome_oxphos_fao <- reactome_robust |>
     str_detect(pathway, "OXIDATIVE_PHOSPHORYLATION|RESPIRATORY_ELECTRON_TRANSPORT|ATP_SYNTHESIS|AEROBIC_RESPIRATION") ~ "OXPHOS",
     str_detect(pathway, "FATTY_ACID.*OXIDATION|BETA_OXIDATION") ~ "Lipid metabolism",
     TRUE ~ NA_character_)) |>
-  filter(!is.na(process))
+  dplyr::filter(!is.na(process))
 
 ## Reactome plots ##
 # Top 15 significant pathways per direction + selected metabolic pathways
@@ -503,14 +497,14 @@ mito_compare |>
   write_csv(file.path(table_dir, "liver_gsea_mito_compare.csv"))
 
 mito_robust <- mito_compare |>
-  filter(sig_main, sig_fmi, same_direction)
+  dplyr::filter(sig_main, sig_fmi, same_direction)
 mito_robust |>
   mutate(across(c(leadingEdge, leadingEdge_fmi), ~ map_chr(.x, ~ paste(.x, collapse = ";")))) |>
   write_csv(file.path(table_dir, "liver_gsea_mito_robust.csv"))
 
 ## MitoPathways plot settings ##
 mito_plot_scale <- bind_rows(gsea_mito, gsea_mito_fmi) |>
-  filter(padj < 0.05, is.finite(NES)) |>
+  dplyr::filter(padj < 0.05, is.finite(NES)) |>
   left_join(mito_hierarchy_annot, by = "pathway")
 stopifnot(!anyNA(mito_plot_scale$level1))
 
@@ -552,14 +546,14 @@ gsea_grp_fmi |>
 # Significant pathways per model
 # Model 1
 gsea_grp_sig <- gsea_grp |>
-  filter(padj < 0.05)
+  dplyr::filter(padj < 0.05)
 gsea_grp_sig |>
   mutate(leadingEdge = map_chr(leadingEdge, ~ paste(.x, collapse = ";"))) |>
   write_csv(file.path(table_dir, "liver_gsea_main_sig.csv"))
 
 # Model 2
 gsea_grp_fmi_sig <- gsea_grp_fmi |>
-  filter(padj < 0.05)
+  dplyr::filter(padj < 0.05)
 gsea_grp_fmi_sig |>
   mutate(leadingEdge = map_chr(leadingEdge, ~ paste(.x, collapse = ";"))) |>
   write_csv(file.path(table_dir, "liver_gsea_fmi_sig.csv"))
@@ -572,7 +566,7 @@ gsea_compare |>
   write_csv(file.path(table_dir, "liver_gsea_compare.csv"))
 
 gsea_robust <- gsea_compare |>
-  filter(sig_main, sig_fmi, same_direction)
+  dplyr::filter(sig_main, sig_fmi, same_direction)
 gsea_robust |>
   mutate(across(c(leadingEdge, leadingEdge_fmi), ~ map_chr(.x, ~ paste(.x, collapse = ";")))) |>
   write_csv(file.path(table_dir, "liver_gsea_robust.csv"))
@@ -587,14 +581,14 @@ write_csv(nes_cor, file.path(table_dir, "liver_gsea_nes_cor.csv"))
 #### Leading-edge (LE) genes ####
 # Original DESeq2 results
 gene_de <- de_grp |>
-  select(
+  dplyr::select(
     ensembl_gene_id, symbol, description, baseMean, 
     log2FC_mle, log2FC_shr,
     pvalue, padj_gene = padj
   ) |>
   left_join(
     de_grp_fmi |>
-      select(ensembl_gene_id, log2FC_mle_fmi, pvalue_fmi, padj_gene_fmi = padj_fmi),
+      dplyr::select(ensembl_gene_id, log2FC_mle_fmi, pvalue_fmi, padj_gene_fmi = padj_fmi),
     by = "ensembl_gene_id") |>
   mutate(
     ensgene = str_remove(ensembl_gene_id, "\\.\\d+$"),
@@ -609,11 +603,11 @@ gene_de <- de_grp |>
 make_LE_annotation <- function(wald) {
   wald |>
     mutate(ensgene = str_remove(ensembl_gene_id, "\\.\\d+$")) |>
-    filter(is.finite(stat)) |>
+    dplyr::filter(is.finite(stat)) |>
     arrange(desc(abs(stat))) |>
     distinct(ensgene, .keep_all = TRUE) |>
-    select(ensembl_gene_id, ensgene, stat) |>
-    left_join(gene_de |> select(-ensgene), by = "ensembl_gene_id")
+    dplyr::select(ensembl_gene_id, ensgene, stat) |>
+    left_join(gene_de |> dplyr::select(-ensgene), by = "ensembl_gene_id")
 }
 gene_de_grp <- make_LE_annotation(wald_grp)
 gene_de_fmi <- make_LE_annotation(wald_grp_fmi)
@@ -621,8 +615,8 @@ gene_de_fmi <- make_LE_annotation(wald_grp_fmi)
 # Extract LE genes from all significant pathways
 extract_LE <- function(gsea, annotation) {
   gsea |>
-    filter(padj < 0.05) |>
-    select(collection, pathway, size, NES, padj_pathway = padj, leadingEdge) |>
+    dplyr::filter(padj < 0.05) |>
+    dplyr::select(collection, pathway, size, NES, padj_pathway = padj, leadingEdge) |>
     unnest_longer(leadingEdge, values_to = "ensgene") |>
     left_join(annotation, by = "ensgene") |>
     arrange(collection, pathway, desc(abs(stat)))
