@@ -76,7 +76,7 @@ count_data_grp <- liver_rnaseq |>
   t() |>
   round()
 
-#### Main model ####
+#### Model 1: adj. age, sex, batch, %TWL ####
 dds_grp <- DESeqDataSetFromMatrix(
   count_data_grp,
   coldata_grp,
@@ -189,7 +189,7 @@ volcano_plot <- ggplot(volcano_df, aes(x = log2FC_shr, y = -log10(pvalue), colou
   theme_minimal_custom()
 ggsave("results/graphs/RNAseq/liver_de_grp_volcano.pdf", volcano_plot, width = 7, height = 6)
 
-#### Sensitivity model: additionally adjusted for baseline FMI ####
+#### Model 2: baseline FMI adj. ####
 dds_grp_fmi <- DESeqDataSetFromMatrix(
   count_data_grp,
   coldata_grp,
@@ -199,7 +199,6 @@ dds_grp_fmi <- DESeqDataSetFromMatrix(
 dds_grp_fmi <- estimateSizeFactors(dds_grp_fmi)
 dds_grp_fmi <- dds_grp_fmi[rowMeans(counts(dds_grp_fmi, normalized = TRUE) >= 10) >= 0.5, ]
 dds_grp_fmi <- DESeq(dds_grp_fmi)
-
 res_grp_fmi <- results(dds_grp_fmi, name = "ffmi_group_high_vs_modest_low", alpha = 0.05)
 
 # Export original Wald statistics for GSEA
@@ -224,7 +223,6 @@ de_grp_fmi <- as.data.frame(res_grp_fmi) |>
 write_csv(de_grp_fmi, "results/tables/liver_de_grp_fmi_all_genes.csv")
 
 #### Compare main vs FMI-adjusted DE results ####
-#### Compare main vs FMI-adjusted DE results ####
 de_fmi_compare <- de_grp |>
   dplyr::select(ensembl_gene_id, symbol, log2FC_mle, padj) |>
   left_join(
@@ -239,8 +237,6 @@ de_fmi_compare <- de_grp |>
     significant_fmi = padj_fmi < 0.05
   )
 
-de_fmi_compare
-
 #### Summary of DE results ####
 de_summary <- tibble(
   model = c("Main", "FMI-adjusted"),
@@ -254,18 +250,9 @@ de_summary <- tibble(
     sum(!is.na(de_grp$padj)),
     sum(!is.na(de_grp_fmi$padj_fmi))
   ),
-  n_sig = c(nrow(de_sig), nrow(de_sig_fmi))
+  n_sig = c(
+    sum(de_grp$padj < 0.05, na.rm = TRUE),
+    sum(de_grp_fmi$padj_fmi < 0.05, na.rm = TRUE)
+  )
 )
 write_csv(de_summary, "results/tables/liver_de_grp_summary.csv")
-
-de_summary
-
-#### Batch diagnostics ####
-# LRT: full model vs reduced model without sequencing batch
-dds_lrt <- DESeq(dds_grp, test = "LRT", reduced = ~ sex + age_v0_z + twl_z + ffmi_group)
-res_lrt <- results(dds_lrt, alpha = 0.05)
-
-c(
-  genes_tested = sum(!is.na(res_lrt$pvalue)),
-  genes_differing_by_batch = sum(res_lrt$padj < 0.05, na.rm = TRUE)
-)
